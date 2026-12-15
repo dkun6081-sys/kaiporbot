@@ -255,20 +255,22 @@ describe("thread rows: the cases the stage (b) review found", () => {
     store.createGroupTask(room.id, "R0", false);
     flushLaterSaves();
     rows.start();
-    let i = 0, closed = false;
-    for (let turn = 0; turn < 5000 && (rows.health().state !== "ready" || rows.rows.busy); turn++) {
+    for (let turn = 1; turn <= 16; turn++) {
       await tick();
-      i++;
-      store.renameTask(bot.id, `th-${i * 7}`, `renamed ${i}`);
-      if (i % 4 === 0) store.createTask(bot.id, `new ${i}`, false);
-      if (i % 5 === 0) store.deleteTask(bot.id, `th-${5000 + i}`);
-      if (i % 6 === 0) store.createGroupTask(room.id, `room ${i}`, false);
+      store.renameTask(bot.id, `th-${turn * 7}`, `renamed ${turn}`);
+      if (turn % 4 === 0) store.createTask(bot.id, `new ${turn}`, false);
+      if (turn % 5 === 0) store.deleteTask(bot.id, `th-${5000 + turn}`);
+      if (turn % 6 === 0) store.createGroupTask(room.id, `room ${turn}`, false);
       flushLaterSaves();
-      if (!closed && i === 4) { closed = true; closeThreadRows(); store.renameTask(bot.id, "th-1", "after close"); }
+      if (turn === 4) {
+        expect(rows.rows.busy, "the close lands during the backfill").toBe(true);
+        closeThreadRows();
+        store.renameTask(bot.id, "th-1", "after close");
+      }
     }
+    for (let turn = 0; turn < 5000 && (rows.health().state !== "ready" || rows.rows.busy); turn++) await tick();
     for (let k = 0; k < 10; k++) await tick();
     rows.rows.finishWork(); rows.flushRows();
-    expect(closed).toBe(true);
     expect(rows.health().state).toBe("ready");
     expect(diffRowsFiles()).toEqual([]);
   }, 60_000);

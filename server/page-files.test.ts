@@ -196,6 +196,7 @@ describe("a folder page's video", () => {
     expect((await replaced.get("clip.mp4", { range: "bytes=0-9" })).status).toBe(206);
     writeFileSync(join(replaced.dir, "new.mp4"), MOVIE);
     utimesSync(join(replaced.dir, "new.mp4"), FIXED, FIXED);
+    rmSync(join(replaced.dir, "clip.mp4"));
     renameSync(join(replaced.dir, "new.mp4"), join(replaced.dir, "clip.mp4"));
     expect((await replaced.get("clip.mp4", { range: "bytes=0-9" })).status).toBe(404);
 

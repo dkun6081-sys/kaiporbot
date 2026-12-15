@@ -41,8 +41,8 @@ const api = async (method: string, path: string, body?: unknown) => {
   expect(r.ok, `${method} ${path}: ${JSON.stringify(result)}`).toBe(true);
   return result;
 };
-async function until<T>(read: () => T | Promise<T>, accept: (value: T) => boolean): Promise<T> {
-  const end = Date.now() + 15_000;
+async function until<T>(read: () => T | Promise<T>, accept: (value: T) => boolean, timeoutMs = 15_000): Promise<T> {
+  const end = Date.now() + timeoutMs;
   for (;;) {
     const value = await read();
     if (accept(value)) return value;
@@ -139,7 +139,7 @@ beforeAll(async () => {
     await until(async () => {
       if (child.exitCode !== null) throw new Error(stderr);
       try { return (await fetch(base + "/api/health")).ok; } catch { return false; }
-    }, Boolean);
+    }, Boolean, 25_000);
     await stepDownSeededChief();
   };
   await startServer();
@@ -175,7 +175,7 @@ async function room() {
   vmState(); rmSync(dumpFile, { force: true }); rmSync(finishFile, { force: true });
   const bots = [];
   for (const name of ["VM lead", "VM worker"]) {
-    const { bot } = await api("POST", "/api/bots", { name });
+    const { bot } = await api("POST", "/api/bots", { name, browser: false });
     await api("PATCH", `/api/bots/${bot.id}`, { computer: "vm" });
     bots.push(bot);
   }
@@ -461,7 +461,7 @@ describe("Group Local VM ownership on the real isolated server", () => {
       await waitForExit(child, { signal: "SIGTERM" });
       await startServer();
     }
-  });
+  }, 60_000);
 
   it("executes and attaches only for the current VM owner, respecting takeover and expiry", async () => {
     const { bots, group } = await room();

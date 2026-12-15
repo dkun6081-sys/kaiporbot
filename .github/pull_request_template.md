@@ -1,24 +1,32 @@
-<!--
-Please read CONTRIBUTING.md first — it's short. One concern per PR;
-big changes should have an issue agreeing on the approach before code.
--->
+<!-- KaiporBot changes should be focused and reviewed against the accepted scope. -->
 
-## What changed
+## 需求与范围
+- 需求 / Issue ID：
+- 用户影响与本 PR 边界：
+- 明确不包含：
 
-## Why
+## 基线与上游
+- 目标分支（通常为 `kaiporbot/develop`）：
+- 起始基线 / 上游版本或 SHA（非上游同步填 N/A）：
+- 与上游差异及冲突处理（非上游同步填 N/A）：
 
-## How it was verified
+## 风险复核
+- [ ] 许可证、NOTICE、Enterprise 边界：已检查 / 不适用（说明）
+- [ ] 品牌、应用 ID、协议 scheme、更新源或签名影响：已检查 / 不适用（说明）
+- [ ] 数据、配置、API 兼容与迁移/回滚：已检查 / 不适用（说明）
+- [ ] 安全、隐私、权限与密钥：已检查；无密钥进入代码、日志或制品
+- [ ] 依赖及锁文件变化：已说明 / 无变化
 
-<!-- commands run, platforms tested on, what you clicked through -->
+## 验证证据
+- 执行的命令及结果：
+- GitHub Actions `CI` 结果：
+- 测试的平台/环境：
+- UI 变更截图或录屏（无 UI 变更填 N/A）：
+- 未测试项、已知风险及原因：
 
-## Screenshots (UI changes)
+## 合并与回滚
+- 合并后的影响或操作：
+- 回滚 / 数据恢复方式：
+- 独立评审人及状态：待审 / 已批准 / 不适用（说明）
 
-<!-- before/after images; video for anything animated -->
-
-## Checklist
-
-- [ ] `pnpm typecheck` and `pnpm test` pass locally
-- [ ] Server behavior changes come with tests (see CONTRIBUTING.md → Tests)
-- [ ] No `dist-server/` edits (it's build output)
-- [ ] macOS-only code is platform-gated; no `shell: true` / cmd.exe string-building
-- [ ] No secrets in logs, responses, events, or argv
+> 审批状态必须如实填写。PR 模板不代表 GitHub 已强制审批；请以目标分支当前实际保护规则为准。
