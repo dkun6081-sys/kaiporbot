@@ -65,17 +65,26 @@ const ALLOWED: ReadonlyArray<{ file: string; snippet?: string; why: string }> = 
 ];
 
 function* sources(dir: string): Generator<string> {
-  for (const name of readdirSync(dir)) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const { name } = entry;
     if (SKIPPED_DIRS.has(name)) continue;
     const path = join(dir, name);
-    if (statSync(path).isDirectory()) yield* sources(path);
+    if (entry.isDirectory() || (entry.isSymbolicLink() && statSync(path).isDirectory())) yield* sources(path);
     else if (isSource(name)) yield path;
   }
 }
 
+function mayContainRetiredText(source: string): boolean {
+  return RETIRED.some(([, pattern]) => pattern.test(source))
+    || BOAT.test(source)
+    || /\\(?:x[0-9a-f]{2}|u(?:[0-9a-f]{4}|\{[0-9a-f]{1,6}\})|[0-7]{1,3})/i.test(source);
+}
+
 function literals(path: string): Array<{ line: number; text: string }> {
+  const source = readFileSync(path, "utf8");
+  if (!mayContainRetiredText(source)) return [];
   const kind = path.endsWith(".tsx") ? ts.ScriptKind.TSX : /\.(?:mjs|cjs|js)$/.test(path) ? ts.ScriptKind.JS : ts.ScriptKind.TS;
-  const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, false, kind);
+  const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, false, kind);
   const found: Array<{ line: number; text: string }> = [];
   const visit = (node: ts.Node) => {
     if (ts.isStringLiteralLike(node) || ts.isJsxText(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) {
@@ -185,6 +194,11 @@ describe("one name per thing", () => {
   });
 
   it("the check catches each retired word, and lets own-key Boat and env names through", () => {
+    for (const source of [
+      'const value = "\\x4fMB";',
+      'const value = "OMB\\u0020Cloud";',
+      'const value = "OMB\\040Cloud";',
+    ]) expect(mayContainRetiredText(source), source).toBe(true);
     for (const bad of [
       "Sign in to OMB Cloud", "Sign in to OpenMausBot Cloud", "Get OpenMausBot Pro", "MausBot Pro plans",
       "restart OMB", "Cloud box", "Hosted desktop", "Run it in its cloud VM", "Boat cloud runner",
