@@ -14,6 +14,12 @@ interface Ran { code: number | null; stdout: string; stderr: string }
 let session: VerificationServer;
 let dir: string;
 
+function writeRoomPlan(plan: Record<string, unknown>): void {
+  const path = join(session.info.dataDir, "room-plan.json");
+  writeFileSync(path, JSON.stringify(plan));
+  writeFileSync(`${path}.evidence.jsonl`, "");
+}
+
 function cli(args: string[], env: NodeJS.ProcessEnv = {}): Promise<Ran> {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, ["--experimental-strip-types", ENTRY, ...args], {
@@ -139,7 +145,7 @@ rooms:
     expect(new Set(room.memberIds)).toEqual(new Set([lead.id, priya.id, marcus.id]));
 
     // Scripted: the Chief hands the site to both visitors and writes the report once both reported; each saves a screenshot.
-    writeFileSync(join(session.info.dataDir, "room-plan.json"), JSON.stringify({
+    writeRoomPlan({
       [lead.id]: { turns: [
         { steps: [{ arguments: { bot_ids: [priya.id, marcus.id], message: "Visit https://example.com as yourself and report what stopped you." } }], reply: "Briefed both visitors." },
         { writeFiles: { "report.md": "# Launch report\n\n- Priya could not find pricing.\n- Marcus left after the hero.\n" },
@@ -147,7 +153,7 @@ rooms:
       ] },
       [priya.id]: { turns: [{ writeFiles: { "priya-1.png": "fake png bytes" }, reply: "Pricing was hard to find.\n\n![step 1](priya-1.png)" }] },
       [marcus.id]: { turns: [{ writeFiles: { "marcus-1.png": "fake png bytes" }, reply: "The hero did not say what it does.\n\n![step 1](marcus-1.png)" }] },
-    }));
+    });
 
     const out = join(dir, "export");
     const run = await cli(["run", "Room Lead", "Rehearse the launch of example.com with every visitor.", "--wait", "job", "--timeout", "60s", "--json", "--export", out]);
@@ -270,16 +276,21 @@ rooms:
   }, 120_000);
 
   it("stops a job whose teammate hangs when its time runs out, the teammate included", async () => {
-    const never = join(dir, "never-opened");
-    writeFileSync(join(session.info.dataDir, "room-plan.json"), JSON.stringify({
-      [lead.id]: { turns: [{}, {}, { steps: [{ arguments: { bot_ids: [priya.id], message: "Hold the line until told." } }], reply: "Asked Priya to hold." }] },
-      [priya.id]: { turns: [{}, { readyFile: join(dir, "priya-holding"), gateFile: never, reply: "Released." }] },
-    }));
-    const run = await cli(["run", "Room Lead", "Hold the line.", "--timeout", "4s", "--on-timeout", "stop", "--json"]);
+    const attempt = mkdtempSync(join(dir, "hold-"));
+    const readyFile = join(attempt, "priya-holding");
+    writeRoomPlan({
+      [lead.id]: { turns: [{ steps: [{ arguments: { bot_ids: [priya.id], message: "Hold the line until told." } }], reply: "Asked Priya to hold." }] },
+      [priya.id]: { turns: [{ readyFile, gateFile: join(attempt, "never-opened"), reply: "Released." }] },
+    });
+    const message = "Hold the line.";
+    const start = await cli(["run", "Room Lead", message, "--wait", "none", "--json"]);
+    expect(start.code, start.stderr).toBe(0);
+    const { threadId, sendId } = json(start);
+    await expect.poll(() => existsSync(readyFile), { timeout: 20_000 }).toBe(true);
+    const run = await cli(["run", "--thread", threadId, message, "--send-id", sendId, "--timeout", "4s", "--on-timeout", "stop", "--json"]);
     expect(run.code, `${run.stderr}\n${run.stdout}`).toBe(4);
     const result = json(run);
-    expect(existsSync(join(dir, "priya-holding"))).toBe(true);
-    expect(result).toMatchObject({ ok: false, exitCode: 4, status: "timed-out", stopped: [{ botName: "Priya" }] });
+    expect(result).toMatchObject({ threadId, sendId, ok: false, exitCode: 4, status: "timed-out", stopped: [{ botName: "Priya" }] });
     await expect.poll(async () => {
       const after = json(await cli(["wait", "--thread", result.threadId, "--since", String(result.since), "--json"]));
       return { state: after.state, nodes: after.job.nodes.map((node: any) => [node.botName, node.status]) };

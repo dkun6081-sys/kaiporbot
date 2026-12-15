@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { resolveAgentBrowserBinary } from "../../server/browser-engine.ts";
 import { removeTempDir, waitForExit } from "../../server/testing/cleanup.ts";
@@ -113,10 +113,15 @@ const refsNamed = (snapshot: Record<string, any>, name: string, role?: string) =
 describe("control-omb ui drives the real renderer", () => {
   let launched: Launched | undefined;
 
-  afterAll(async () => {
-    if (launched && launched.child.exitCode === null && launched.child.signalCode === null) {
-      await waitForExit(launched.child, { signal: "SIGINT", graceMs: 30_000 });
+  afterEach(async () => {
+    const current = launched;
+    launched = undefined;
+    if (current && current.child.exitCode === null && current.child.signalCode === null) {
+      await waitForExit(current.child, { signal: "SIGINT", graceMs: 30_000 });
     }
+  }, 40_000);
+
+  afterAll(async () => {
     if (ownsEvidenceDir) await removeTempDir(evidenceDir);
   });
 
@@ -130,13 +135,28 @@ describe("control-omb ui drives the real renderer", () => {
     await ui("click", info.ui, "--name", "Open Pepper's profile");
     await openPanelMore(info.ui);
     await ui("click", info.ui, "--name", "Find in conversation");
+    await ui("eval", info.ui, "--js", `(() => {
+      const flash = new MutationObserver(() => {
+        const row = [...document.querySelectorAll('[data-mid]')].find(el => el.textContent.includes('Find the striped zebra'));
+        const bubble = row?.querySelector('[data-chat-bubble]');
+        if (!bubble || !bubble.classList.contains('ring-2')) return;
+        window.searchBubbleFlash = {
+          onBubble: row.querySelector('.ring-2') === bubble,
+          narrower: bubble.getBoundingClientRect().width < row.lastElementChild.getBoundingClientRect().width,
+        };
+        flash.disconnect();
+      });
+      flash.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+      return true;
+    })()`);
     await ui("type", info.ui, "--name", "Find in this conversation", "--text", "zebra");
     const highlighted = async () => (await ui("eval", info.ui, "--js", "[...CSS.highlights.get('search-result-text') ?? []][0]?.toString() ?? null")).result;
     await expect.poll(async () => (await ui("snapshot", info.ui)).snapshot, { timeout: 10_000 }).toContain("1 of 1");
     expect((await ui("snapshot", info.ui)).snapshot).not.toContain("Show less");
     mkdirSync(evidenceDir, { recursive: true });
     await ui("screenshot", info.ui, "--out", join(evidenceDir, "search-result.png"));
-    await expect.poll(async () => (await ui("eval", info.ui, "--js", "(() => { const row = [...document.querySelectorAll('[data-mid]')].find(el => el.textContent.includes('Find the striped zebra')); const bubble = row?.querySelector('[data-chat-bubble]'); return !!bubble && row.querySelector('.ring-2') === bubble && bubble.getBoundingClientRect().width < row.lastElementChild.getBoundingClientRect().width; })()")).result, { timeout: 10_000 }).toBe(true);
+    await expect.poll(async () => (await ui("eval", info.ui, "--js", "window.searchBubbleFlash ?? null")).result, { timeout: 10_000 })
+      .toEqual({ onBubble: true, narrower: true });
     await expect.poll(highlighted, { timeout: 10_000 }).toBe("zebra");
     await ui("type", info.ui, "--name", "Message Pepper", "--text", `${"hay ".repeat(160)}saffron`);
     await ui("press", info.ui, "--keys", "Enter");

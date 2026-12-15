@@ -16,6 +16,7 @@ import { afterAll, beforeAll, expect,  } from "vitest";
 import { z } from "zod";
 import { removeTempDir, waitForExit } from "./cleanup.ts";
 import { PHONE_SECRET_INFO, phoneSecretAAD, type PhoneSecretContext } from "../phone-secret.ts";
+import { hostTimeout } from "./host-timeout.ts";
 import { workerPort } from "./worker-port.ts";
 import { freePortBlock } from "./ports.ts";
 
@@ -204,7 +205,7 @@ export const waitForIsolatedServer = async (
   port: number,
   capturedStderr: () => string,
 ): Promise<void> => {
-  const deadline = Date.now() + 20_000;
+  const deadline = Date.now() + hostTimeout(20_000);
   let lastObservedHealth = "none";
   for (;;) {
     if (serverChild.exitCode !== null || serverChild.signalCode !== null) {
