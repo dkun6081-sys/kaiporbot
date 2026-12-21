@@ -126,6 +126,16 @@ describe("CI concurrency", () => {
     expect(smokes).toContain("pnpm test:packaged-server");
   });
 
+  it("checks the Phase 2 Linux packaging guard without building a Linux package", () => {
+    const job = workflow.jobs["package-linux"];
+    expect(job.name).toBe("Phase 2 package guard (Ubuntu 24.04 x64)");
+    const steps = job.steps as { name?: string; run?: string }[];
+    const guard = steps.find((step) => step.name === "Verify Phase 2 blocks Linux packaging")!;
+    expect(guard.run).toContain("node scripts/check-kaiporbot-package.mjs linux");
+    expect(guard.run).toContain("only macOS packaging is enabled for Phase 2 local validation");
+    expect(steps.map((step) => step.run ?? "").join("\n")).not.toContain("pnpm package:linux:offline");
+  });
+
   it("checks delegated approval modes on the receipt's work thread, not the selected sibling", () => {
     const smoke = readFileSync(new URL("./smoke-approval-modes.cjs", import.meta.url), "utf8");
     const delegated = smoke.slice(smoke.indexOf("const peerTarget ="), smoke.indexOf("const customCalls ="));
