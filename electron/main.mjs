@@ -25,7 +25,8 @@ import {
   readSafeLogTail,
 } from "./diagnostics.mjs";
 import { migrateWorkspaceConfigFile, workspaceCredentialEnv } from "./workspace-credentials.mjs";
-import { createSafeStorageEncryptionAvailability } from "./safe-storage-capability.mjs";
+import { createSafeStorageEncryption } from "./safe-storage-capability.mjs";
+import { installThemeAppIcon } from "./theme-app-icon.mjs";
 import { evictStartupCacheOnce } from "./startup-cache-eviction.mjs"; import { analyticsSilenced, desktopLaunchAnalytics } from "./launch-analytics.mjs"; import { installDesktopActive } from "./desktop-active.mjs";
 import { activateExistingWindow, releaseSingleInstanceLock } from "./single-instance.mjs";
 import { bootFailureMessage, bootTimeoutFor, listeningSignal, pollServerIdentity, restoreWaitRanOut, SERVER_LISTENING_GRACE_MS } from "./server-boot-probe.mjs"; import { createRestoreStarts, restorePlace } from "./restore-start.mjs"; import { createRestoringPage } from "./restore-page.mjs";
@@ -137,14 +138,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // vite binds IPv4; a bare "localhost" can resolve to ::1.
 const DEV_URL = process.env.ELECTRON_START_URL ?? "http://127.0.0.1:5199";
 let SERVER_PORT = 8799;
-const appIconPath = () => path.join(__dirname, `resources/kaiporbot-app-icon-${process.platform === "darwin" ? "macos-" : ""}${nativeTheme.shouldUseDarkColors ? "dark" : "light"}.png`);
-let APP_ICON = appIconPath();
-nativeTheme.on("updated", () => {
-  APP_ICON = appIconPath();
-  if (!app.isReady()) return;
-  if (process.platform === "darwin") app.dock.setIcon(APP_ICON);
-  else for (const window of appWindows()) window.setIcon(APP_ICON);
-});
+let APP_ICON = installThemeAppIcon({ app, nativeTheme, platform: process.platform, dirname: __dirname, appWindows, setIconPath: (icon) => { APP_ICON = icon; } });
 let desktopViewerWindow = null;
 let desktopViewerOwner = null;
 let desktopViewerContextId = null;
@@ -785,16 +779,7 @@ function syncPhoneSecretKey(proc) {
   }
 }
 
-const cloudEncryption = {
-  available: createSafeStorageEncryptionAvailability({
-    isAvailable: () => safeStorage.isAsyncEncryptionAvailable(),
-    encrypt: (value) => safeStorage.encryptStringAsync(value),
-    decrypt: (value) => safeStorage.decryptStringAsync(value),
-    secureBackend: () => process.platform !== "linux" || safeStorage.getSelectedStorageBackend() !== "basic_text",
-  }),
-  encrypt: (value) => safeStorage.encryptStringAsync(value),
-  decrypt: (value) => safeStorage.decryptStringAsync(value),
-};
+const cloudEncryption = createSafeStorageEncryption(safeStorage, process.platform);
 let activeSignIn = null; const cloudAccountStore = () => (activeSignIn ??= createCloudAccountStore({ file: path.join(app.getPath("userData"), cloudTarget(process.env).file), encryption: cloudEncryption }));
 function ensureCloudAccount() {
   if (cloudAccount) return cloudAccount;

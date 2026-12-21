@@ -1,7 +1,5 @@
 import { groupDisplayName } from "@/lib/group-name";
-import { productName } from "@/lib/brand";
-import { OrganizationIdentity } from "./OrganizationIdentity";
-import { AppIcon } from "./AppIcon";
+import { SidebarIdentity } from "./SidebarIdentity";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch } from "react";
 import { createPortal } from "react-dom";
 import { Archive, Check, ChevronRight, ClipboardCopy, Crown, FolderInput, FolderPlus, LayoutTemplate, Loader2, MessageSquarePlus, MoreHorizontal, Network, Pencil, Phone, Pin, Plus, SquarePen, TextQuote, Trash2, Users, X } from "lucide-react";
@@ -1261,12 +1259,8 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
         </div>}
       </div>
 
-      {!phone && <div data-kaipor-brand className={cn("flex h-9 shrink-0 items-center gap-2", density === "icons" ? "justify-center px-2" : "px-4")}>
-        <AppIcon size={22} />
-        <span className={cn("min-w-0 truncate text-[13px] font-medium text-ink", density === "icons" && "sr-only")}>{productName()}</span>
-      </div>}
       {density === "icons" && !rail && !placeList?.coversRail && <DesktopWorkspaceSwitcher compact cloudHome={state.config?.cloudHome === true} place={state.config?.team?.name} owner={cloudOwner} howTo={state.cloudHowTo} onMenuClosed={endHowTo} />}
-      <OrganizationIdentity compact={density === "icons"} />
+      <SidebarIdentity compact={density === "icons"} showKaiporBrand={!phone} />
       {!phone && density !== "icons" && !inlineSearch && (!simple || lights) && (
         <div className={simple ? "px-4 pb-2" : "px-3 pb-2 pt-1"}>{searchPill}</div>
       )}

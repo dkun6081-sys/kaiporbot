@@ -2,6 +2,21 @@ import { randomBytes } from "node:crypto";
 
 const plaintextOf = (value) => typeof value === "string" ? value : value?.result;
 
+export function createSafeStorageEncryption(safeStorage, platform) {
+  const encrypt = (value) => safeStorage.encryptStringAsync(value);
+  const decrypt = (value) => safeStorage.decryptStringAsync(value);
+  return {
+    available: createSafeStorageEncryptionAvailability({
+      isAvailable: () => safeStorage.isAsyncEncryptionAvailable(),
+      encrypt,
+      decrypt,
+      secureBackend: () => platform !== "linux" || safeStorage.getSelectedStorageBackend() !== "basic_text",
+    }),
+    encrypt,
+    decrypt,
+  };
+}
+
 export function createSafeStorageEncryptionAvailability({
   isAvailable,
   encrypt,
