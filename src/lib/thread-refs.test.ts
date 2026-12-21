@@ -180,8 +180,8 @@ describe("canonical thread links", () => {
   });
 
   it("names the server a chat lives on, and still opens that link here", () => {
-    expect(threadRefUrl({ botId: "scout", threadId: uuid }, "chat.example")).toBe(`openmausbot://thread/${uuid}?bot=scout&server=chat.example`);
-    expect(threadRefUrl({ botId: "scout", threadId: uuid }, null)).toBe(`openmausbot://thread/${uuid}?bot=scout`);
+    expect(threadRefUrl({ botId: "scout", threadId: uuid }, "chat.example")).toBe(`kaiporbot://thread/${uuid}?bot=scout&server=chat.example`);
+    expect(threadRefUrl({ botId: "scout", threadId: uuid }, null)).toBe(`kaiporbot://thread/${uuid}?bot=scout`);
     expect(parseThreadRefUrl(threadRefUrl({ botId: "scout", threadId: uuid }, "10.0.0.5:8810"))).toEqual({ threadId: uuid, botId: "scout" });
     expect(parseThreadRefUrl(`openmausbot://thread/${uuid}?server=chat.example&bot=scout`)).toEqual({ threadId: uuid, botId: "scout" });
     expect(parseThreadRefUrl(`openmausbot://thread/${uuid}?server=chat.example`)).toEqual({ threadId: uuid });

@@ -35,7 +35,13 @@ describe("Share a department in the real renderer", () => {
     }, { timeout: launchTimeout, interval: 250 }).toBe(true);
     const ui = (verb: string, ...args: string[]) => runControlOmb(["ui", verb, "--ui", info.ui, ...args]) as Promise<Record<string, any>>;
     const evaluate = async (js: string) => (await ui("eval", "--js", js)).result;
-    const click = (name: string) => ui("click", "--name", name);
+    const click = async (name: string) => {
+      try {
+        return await ui("click", "--name", name);
+      } catch (error) {
+        throw new Error(`clicking ${JSON.stringify(name)} failed: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    };
     const snapshot = async () => (await ui("snapshot")).snapshot as string;
     const api = (path: string, method = "GET", body?: unknown) => request(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }, info.url);
     const control = (...args: string[]) => runControlOmb([...args, "--url", info.url]) as Promise<Record<string, any>>;
@@ -59,6 +65,13 @@ describe("Share a department in the real renderer", () => {
     expect(dialog, "shared instructions are not the card's line").not.toContain("Quote list prices only.");
     expect(await evaluate("document.querySelector('[data-share-department]').closest('[role=dialog]').querySelectorAll('input, textarea, select, [role=checkbox]').length")).toBe(0);
     await ui("screenshot", "--out", join(ROOT, ".omb-scratch", "verify-evidence", "share-department.png"));
+    expect(await evaluate(`(() => {
+      const dialog = document.querySelector('[data-share-department]')?.closest('[role="dialog"]');
+      const button = [...(dialog?.querySelectorAll("button, [role=button]") ?? [])]
+        .find((candidate) => candidate.textContent?.trim() === "Save folder…");
+      button?.scrollIntoView({ block: "center" });
+      return Boolean(button);
+    })()`)).toBe(true);
     await click("Save folder…");
     await expect.poll(() => evaluate("window.__shareDownload ?? null"), { timeout: 10_000 }).toBe("Sales desk.zip");
     await evaluate("window.__shareBlob.arrayBuffer().then((buffer) => { window.__shareText = new TextDecoder('latin1').decode(buffer); }); true");
