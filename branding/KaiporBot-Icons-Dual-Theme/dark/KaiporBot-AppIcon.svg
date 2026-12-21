@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2="0.92" y2="1">
+      <stop offset="0" stop-color="#f6fafd"/>
+      <stop offset=".26" stop-color="#cedce8"/>
+      <stop offset=".63" stop-color="#91a4b6"/>
+      <stop offset="1" stop-color="#63778b"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a5ffff"/>
+      <stop offset=".48" stop-color="#29daef"/>
+      <stop offset="1" stop-color="#1490d2"/>
+    </linearGradient>
+    <radialGradient id="ambient">
+      <stop offset="0" stop-color="#183c5c" stop-opacity=".72"/>
+      <stop offset="1" stop-color="#050911" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="170%" height="180%">
+      <feGaussianBlur stdDeviation="24"/>
+    </filter>
+    <filter id="glow" x="-60%" y="-300%" width="220%" height="700%">
+      <feGaussianBlur stdDeviation="16"/>
+    </filter>
+    <path id="A" fill-rule="evenodd" d="M497 164H527L810 816H676L512 455L348 816H214L497 164ZM512 420L407 660H617Z"/>
+    <clipPath id="Aclip"><use href="#A"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" fill="#050911"/>
+  <ellipse cx="512" cy="540" rx="380" ry="450" fill="url(#ambient)"/>
+  <use href="#A" transform="translate(10 18)" fill="#000" opacity=".55" filter="url(#shadow)"/>
+  <use href="#A" transform="translate(19 24)" fill="#0d1a28"/>
+  <use href="#A" transform="translate(12 16)" fill="#1f3345"/>
+  <use href="#A" transform="translate(6 8)" fill="#445769"/>
+  <use href="#A" fill="url(#metal)"/>
+  <path d="M498 175L228 790" stroke="#fff" stroke-opacity=".72" stroke-width="5" clip-path="url(#Aclip)"/>
+  <path d="M526 176L790 790" stroke="#233648" stroke-opacity=".58" stroke-width="7" clip-path="url(#Aclip)"/>
+  <path d="M512 455L675 804" stroke="#2b3e4f" stroke-opacity=".45" stroke-width="5" clip-path="url(#Aclip)"/>
+  <path d="M346 638H678L696 654L678 674H346L328 654Z" fill="#16d8ef" opacity=".62" filter="url(#glow)"/>
+  <path d="M346 638H678L696 654L678 674H346L328 654Z" transform="translate(0 5)" fill="#05243a"/>
+  <path d="M346 638H678L696 654L678 674H346L328 654Z" fill="url(#beam)"/>
+  <path d="M438 643H586" stroke="#ebffff" stroke-opacity=".88" stroke-width="4"/>
+  <circle cx="512" cy="654" r="9" fill="#faffff"/>
+</svg>

@@ -392,6 +392,7 @@ test("main.mjs waits by the folder it starts, says a restore is under way, and s
   const start = source.indexOf("async function startServerOn(port, dataDir");
   assert.ok(start > -1);
   const body = source.slice(start, source.indexOf("async function startServerPackaged(", start));
+  assert.match(body, /OMB_DEFAULT_BOT_NAME:\s*app\.name/);
   // The folder this child runs on, never the active one: a switch starts another folder's server.
   assert.match(body, /const bootTimeoutMs = bootTimeoutFor\(dataDir\);/);
   // The splash's line (and the window's page) come from restoreStarts, which says how long it may take and which try it is.

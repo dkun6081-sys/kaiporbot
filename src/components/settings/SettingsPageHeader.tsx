@@ -7,7 +7,8 @@ import { desktopAppVersion } from "@/lib/app-links";
 import { versionLine, type SettingsPlace } from "./settings-context";
 import type { SettingsContext, SettingsPage } from "./settings-index";
 import type { SettingsSub } from "./settings-shell";
-import { AppIcon, PlaceBadge, YouAvatar, pageLabel } from "./SettingsNav";
+import { AppIcon } from "../AppIcon";
+import { PlaceBadge, YouAvatar, pageLabel } from "./SettingsNav";
 import { AdvancedSettingTag } from "./AdvancedSection";
 
 const INTRO: Partial<Record<SettingsPage["id"], Parameters<typeof t>[0]>> = {

@@ -17,6 +17,10 @@ const CLOUD = "https://home-7f3k2.fly.dev";
 const OTHER = "https://bots.example.test";
 const OWN = "https://omb-c-a.fly.dev";
 const HOMELAB = "https://homelab-deb.example.test";
+const updaterGate = readFileSync(new URL("./updater.mjs", import.meta.url), "utf8")
+  .match(/const KAIPORBOT_AUTO_UPDATES_ENABLED = (true|false);/);
+if (!updaterGate) throw new Error("Kaipor Bot's updater gate must stay explicit");
+const whenUpdaterEnabled = it.skipIf(updaterGate[1] !== "true");
 
 const fixture = vi.hoisted(() => ({
   autoUpdater: null, handlers: new Map(), home: "", appListeners: new Map(), powerListeners: new Map(), battery: false,
@@ -124,6 +128,19 @@ async function load(pageAllowed, serverPage = undefined, confirmRestart = undefi
   updater.registerUpdaterIpc({ pageAllowed, ...(serverPage ? { serverPage, confirmRestart } : {}) });
   return { updater, autoUpdater, handlers: fixture.handlers };
 }
+
+it("keeps Kaipor Bot updates unavailable until its downstream feed is enabled", async () => {
+  const { updater, autoUpdater, handlers } = await load(() => true);
+  updater.startUpdater(null, { autoUpdates: () => true, setAutoUpdates: vi.fn() });
+
+  expect(handlers.get("update:get-state")({})).toMatchObject({ status: "error", messageCode: "unavailable" });
+  expect(updater.appUpdater().state()).toBeNull();
+  expect(updater.unattendedUpdates()).toBe("none");
+  expect(autoUpdater.checkForUpdates).not.toHaveBeenCalled();
+  expect(autoUpdater.downloadUpdate).not.toHaveBeenCalled();
+  expect(autoUpdater.quitAndInstall).not.toHaveBeenCalled();
+  expect(autoUpdater.autoDownload).toBeUndefined();
+});
 
 const settle = async () => {
   for (let index = 0; index < 10; index += 1) await Promise.resolve();
@@ -263,7 +280,7 @@ it("the self-hosted server this app made its own home gets the update bridge; an
   expect(rule.pageAllowed(shown.event)).toBe(false);
 });
 
-it("a downloaded update installs when the app quits, except a system package, which is the person's to install", async () => {
+whenUpdaterEnabled("a downloaded update installs when the app quits, except a system package, which is the person's to install", async () => {
   const platform = Object.getOwnPropertyDescriptor(process, "platform");
   const resourcesPath = process.resourcesPath;
   const appImage = process.env.APPIMAGE;
@@ -310,7 +327,7 @@ it("a .deb tree on a computer with no apt-get is told why, instead of a sudo com
   }
 });
 
-it("a downloaded update installs by itself at a quiet moment on macOS and Windows, and Linux installs stay the person's", async () => {
+whenUpdaterEnabled("a downloaded update installs by itself at a quiet moment on macOS and Windows, and Linux installs stay the person's", async () => {
   const platform = Object.getOwnPropertyDescriptor(process, "platform");
   const resourcesPath = process.resourcesPath;
   const appImage = process.env.APPIMAGE;
@@ -350,7 +367,7 @@ it("a downloaded update installs by itself at a quiet moment on macOS and Window
   }
 });
 
-it("with automatic updates off, nothing is fetched or installed by itself, a staged update waits for Restart, and Check for updates still works", async () => {
+whenUpdaterEnabled("with automatic updates off, nothing is fetched or installed by itself, a staged update waits for Restart, and Check for updates still works", async () => {
   const platform = Object.getOwnPropertyDescriptor(process, "platform");
   const quiet = { locked: () => true, idleMs: () => 0, typedAt: () => 0, shown: () => true, busy: () => null, work: async () => null, watch: () => {} };
   try {
@@ -393,7 +410,7 @@ it("automatic updates are only switched from this app's window", async () => {
   expect(() => handlers.get("update:set-automatic")({}, false)).toThrow(/only available/);
 });
 
-it("My Cloud's page hears \"Restart to update\" once the sign-in it loaded before is restored", async () => {
+whenUpdaterEnabled("My Cloud's page hears \"Restart to update\" once the sign-in it loaded before is restored", async () => {
   const rule = mainRule();
   rule.launching();
   const { updater, autoUpdater, handlers } = await load(rule.pageAllowed);
@@ -440,7 +457,7 @@ it("a local build without app-update.yml never checks for updates, so it shows n
   expect(handlers.get("update:get-state")(local.event).status).toBe("idle");
 });
 
-it("downloads an update by itself: the first check after launch starts it, and nothing restarts", async () => {
+whenUpdaterEnabled("downloads an update by itself: the first check after launch starts it, and nothing restarts", async () => {
   const rule = mainRule();
   const local = page(LOCAL);
   rule.show(local);
@@ -460,7 +477,7 @@ it("downloads an update by itself: the first check after launch starts it, and n
 });
 
 
-it("releases a stalled download's wake lock after an hour and releases a fresh one on quit", async () => {
+whenUpdaterEnabled("releases a stalled download's wake lock after an hour and releases a fresh one on quit", async () => {
   const { updater, autoUpdater } = await load(() => true);
   autoUpdater.downloadUpdate = vi.fn(() => new Promise(() => {}));
   updater.startUpdater();
@@ -481,7 +498,7 @@ it("releases a stalled download's wake lock after an hour and releases a fresh o
   expect(fixture.blocker.stop).toHaveBeenCalledTimes(2);
 });
 
-it("lets the computer sleep while an update downloads on battery, and holds it awake once plugged in", async () => {
+whenUpdaterEnabled("lets the computer sleep while an update downloads on battery, and holds it awake once plugged in", async () => {
   const { updater, autoUpdater } = await load(() => true);
   autoUpdater.downloadUpdate = vi.fn(() => new Promise(() => {}));
   fixture.battery = true;
@@ -508,7 +525,7 @@ it("lets the computer sleep while an update downloads on battery, and holds it a
   expect(fixture.blocker.stop).toHaveBeenCalledTimes(2);
 });
 
-it("checks quietly after resume and respects the automatic updates switch", async () => {
+whenUpdaterEnabled("checks quietly after resume and respects the automatic updates switch", async () => {
   const { updater, autoUpdater, handlers } = await load(() => true);
   let automatic = true;
   updater.startUpdater(null, { autoUpdates: () => automatic });
@@ -559,7 +576,7 @@ it("My Cloud's page reads and drives the update channels, and another server's p
   for (const channel of channels) expect(() => handlers.get(channel)(local.event), channel).not.toThrow();
 });
 
-it("sends update news only to a page allowed to read it", async () => {
+whenUpdaterEnabled("sends update news only to a page allowed to read it", async () => {
   const rule = mainRule();
   const { updater, autoUpdater, handlers } = await load(rule.pageAllowed);
   updater.attachUpdaterWindow(rule.window);
@@ -588,7 +605,7 @@ it("sends update news only to a page allowed to read it", async () => {
   expect(other.webContents.send).not.toHaveBeenCalled();
 });
 
-it("sends updater progress to a reopened window without restarting the updater", async () => {
+whenUpdaterEnabled("sends updater progress to a reopened window without restarting the updater", async () => {
   const rule = mainRule();
   const first = page(LOCAL);
   rule.show(first);
@@ -614,7 +631,7 @@ it("sends updater progress to a reopened window without restarting the updater",
   expect(vi.getTimerCount()).toBe(timerCount);
 });
 
-it("a server's page the window shows may ask for the app's own update: it learns only what was done, and nothing restarts unless the person says so", async () => {
+whenUpdaterEnabled("a server's page the window shows may ask for the app's own update: it learns only what was done, and nothing restarts unless the person says so", async () => {
   const rule = mainRule();
   const other = page(OTHER);
   rule.show(other, "vps");

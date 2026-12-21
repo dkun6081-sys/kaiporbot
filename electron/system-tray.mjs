@@ -1,7 +1,11 @@
 import nativeText from "./native-text.cjs";
 
+const DEFAULT_APP_NAME = "OpenMausBot";
+const appLabel = (text, appName) => text.replaceAll(DEFAULT_APP_NAME, appName);
+
 // Retain the Windows notification-area identity across app restarts.
-export function createSystemTray({ Tray, Menu, nativeImage, iconPath, getWindow, onQuit, t = nativeText.englishText.t }) {
+export function createSystemTray({ Tray, Menu, nativeImage, iconPath, getWindow, onQuit, appName = DEFAULT_APP_NAME, t = nativeText.englishText.t }) {
+  const displayName = typeof appName === "string" && appName.trim() ? appName.trim() : DEFAULT_APP_NAME;
   const tray = new Tray(nativeImage.createFromPath(iconPath).resize({ width: 20, height: 20 }),
     "889af657-21b5-4ec9-b5d0-cb798cbdfd30");
   let hidden = false, lent = false;
@@ -16,11 +20,11 @@ export function createSystemTray({ Tray, Menu, nativeImage, iconPath, getWindow,
     return true;
   };
   const label = () => lent || tray.setContextMenu(Menu.buildFromTemplate([
-    { label: t("native.tray.open"), click: show },
+    { label: appLabel(t("native.tray.open"), displayName), click: show },
     { type: "separator" },
-    { label: t("native.tray.quit"), click: onQuit },
+    { label: appLabel(t("native.tray.quit"), displayName), click: onQuit },
   ]));
-  tray.setToolTip("OpenMausBot");
+  tray.setToolTip(displayName);
   label();
   tray.on("click", show);
   tray.on("double-click", show);
@@ -49,7 +53,7 @@ export function createSystemTray({ Tray, Menu, nativeImage, iconPath, getWindow,
           if (returned) return;
           returned = true; lent = false;
           if (tray.isDestroyed()) return;
-          tray.setToolTip("OpenMausBot");
+          tray.setToolTip(displayName);
           label();
         },
       };

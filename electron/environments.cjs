@@ -57,13 +57,14 @@ function workspaceSummary(state) {
 
 /** Native identity must not depend on a hosted renderer's version/title. `homeOrigin`: My Cloud once it is the person's
  * home: alone, it is simply the app; with a team or another place besides, the window names the place it shows. */
-function workspaceWindowTitle(state, companion, homeOrigin = null, t = englishText.t) {
-  if (companion) return t("native.title.connected", { server: companion.serverName, host: new URL(companion.endpoint).host });
+function workspaceWindowTitle(state, companion, homeOrigin = null, t = englishText.t, productName = "OpenMausBot") {
+  const withProductName = (title) => title.replace(/^OpenMausBot/, productName);
+  if (companion) return withProductName(t("native.title.connected", { server: companion.serverName, host: new URL(companion.endpoint).host }));
   const active = activeEnvironment(state);
-  if (listedPlace(active)) return `OpenMausBot — ${active.name}`;
-  if (active && active.kind !== "local" && active.origin !== homeOrigin) return t("native.title.hosted", { name: active.name, host: new URL(active.origin).host });
-  if (active && homeOrigin && active.origin === homeOrigin && otherPlaces(state, homeOrigin) > 0) return `OpenMausBot — ${active.name}`;
-  return "OpenMausBot";
+  if (listedPlace(active)) return `${productName} — ${active.name}`;
+  if (active && active.kind !== "local" && active.origin !== homeOrigin) return withProductName(t("native.title.hosted", { name: active.name, host: new URL(active.origin).host }));
+  if (active && homeOrigin && active.origin === homeOrigin && otherPlaces(state, homeOrigin) > 0) return `${productName} — ${active.name}`;
+  return productName;
 }
 
 /** Switching is a main-process action; a cloud page must not navigate itself onto the local bridge. */

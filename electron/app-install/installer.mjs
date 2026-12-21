@@ -1,6 +1,6 @@
-// Installs a saved app as a launcher of its own on this computer: a bundle in ~/Applications/MausBot Apps on macOS, a
-// Start menu shortcut in "MausBot Apps" on Windows, a desktop entry in ~/.local/share/applications on Linux, and, when
-// asked, a copy of it on the Desktop. Each one opens openmausbot://app/<id>?window=1: the app in a window of its own.
+// Installs a saved app as a launcher of its own on this computer: a bundle in ~/Applications/Kaipor Bot Apps on macOS, a
+// Start menu shortcut in "Kaipor Bot Apps" on Windows, a desktop entry in ~/.local/share/applications on Linux, and, when
+// asked, a copy of it on the Desktop. Each one opens kaiporbot://app/<id>?window=1: the app in a window of its own.
 //
 // Security invariants: nothing is written outside those folders, the Desktop folder, this app's own data folder and,
 // on Linux, its icon folder; an existing file is replaced or removed only when it names the same app id inside it (a
@@ -34,7 +34,7 @@ export function createAppInstaller(options) {
   const roots = {
     darwin: { launchers: path.join(home ?? "", "Applications", FOLDER_NAME) },
     win32: { launchers: path.join(options.appData ?? "", "Microsoft", "Windows", "Start Menu", "Programs", FOLDER_NAME) },
-    linux: { launchers: path.join(dataHome, "applications"), icons: path.join(dataHome, "icons", "mausbot-apps") },
+    linux: { launchers: path.join(dataHome, "applications"), icons: path.join(dataHome, "icons", "kaiporbot-apps") },
   }[platform] ?? {};
 
   const childOf = (dir, file) => {
@@ -143,7 +143,7 @@ export function createAppInstaller(options) {
    * `writeIcon(file)` writes the .icns and says whether it did. */
   async function placeMacBundle(id, dir, chosen, writeIcon) {
     const bundle = path.join(dir, `${chosen}.app`);
-    const staging = path.join(dir, `.mausbot-${appKey(id)}.staging`);
+    const staging = path.join(dir, `.kaiporbot-${appKey(id)}.staging`);
     await fs.rm(staging, { recursive: true, force: true });
     try {
       await fs.mkdir(staging);
@@ -205,12 +205,12 @@ export function createAppInstaller(options) {
 
   async function installLinux(manifest, { id, name, iconPng }) {
     await fs.mkdir(roots.launchers, { recursive: true });
-    const file = path.join(roots.launchers, `mausbot-app-${id}.desktop`);
+    const file = path.join(roots.launchers, `kaiporbot-app-${id}.desktop`);
     if ((await lstat(file)) && !(await ownedBy(id, file, "desktop-entry"))) return { error: "taken" };
     let icon = null;
     try {
       await fs.mkdir(roots.icons, { recursive: true });
-      const iconPath = path.join(roots.icons, `mausbot-app-${appKey(id)}.png`);
+      const iconPath = path.join(roots.icons, `kaiporbot-app-${appKey(id)}.png`);
       await fs.writeFile(iconPath, await squareIcon(iconSource(id, name, iconPng, 256), 256));
       icon = { path: iconPath, kind: "icon" };
     } catch (error) { log(`[app-install] no icon for ${id}: ${error?.message ?? error}`); }
@@ -386,7 +386,7 @@ export function createAppInstaller(options) {
       if (platform === "darwin" && roots.launchers) {
         const names = await fs.readdir(roots.launchers).catch(() => []);
         for (const name of names) {
-          if (/^\.mausbot-[0-9a-f]{16}\.staging$/.test(name)) await fs.rm(path.join(roots.launchers, name), { recursive: true, force: true }).catch(() => {});
+          if (/^\.kaiporbot-[0-9a-f]{16}\.staging$/.test(name)) await fs.rm(path.join(roots.launchers, name), { recursive: true, force: true }).catch(() => {});
         }
       }
       return removed;

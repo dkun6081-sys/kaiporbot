@@ -1,0 +1,51 @@
+name: Upstream sync review
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "2-57/5 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upstream-sync-review
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Prepare or update draft sync PR
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      sync_branch: ${{ steps.prepare.outputs.sync_branch }}
+      ci_needed: ${{ steps.prepare.outputs.ci_needed }}
+    steps:
+      - name: Check out the KaiporBot default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+
+      - name: Prepare a review-only upstream sync
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SYNC_BASE_BRANCH: ${{ github.event.repository.default_branch }}
+        run: node scripts/prepare-upstream-sync.mjs
+
+  dispatch-ci:
+    name: Start required CI on the review branch
+    needs: prepare
+    if: needs.prepare.outputs.ci_needed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch the existing CI workflow for the sync branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SYNC_BRANCH: ${{ needs.prepare.outputs.sync_branch }}
+        run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$SYNC_BRANCH"

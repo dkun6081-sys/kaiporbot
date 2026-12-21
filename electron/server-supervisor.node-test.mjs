@@ -326,7 +326,7 @@ test("repeated quit requests join the exact same child cleanup", async (t) => {
   assert.equal(f.children.length, 1);
 });
 
-const LOCAL_FIXTURE = { id: "l1", kind: "local", name: "Work", dataDir: "/Users/me/.openmausbot-work", missing: false };
+const LOCAL_FIXTURE = { id: "l1", kind: "local", name: "Work", dataDir: "/Users/me/.kaiporbot-work", missing: false };
 
 function runForget(state) {
   const start = MAIN_SOURCE.indexOf("async function forgetEnvironment(");
@@ -354,7 +354,7 @@ function runForget(state) {
     AbortSignal,
     remoteMicrophoneRefused: new Set(),
     ownHome: { kick: async () => { calls.homeKicks.push(1); } },
-    desktopDataDir: () => "/Users/me/.openmausbot",
+    desktopDataDir: () => "/Users/me/.kaiporbot",
     slog: () => {},
     session: { defaultSession: { fetch: async () => { order.push("logout"); return { ok: true }; }, clearStorageData: async () => {} } },
     setTimeout,

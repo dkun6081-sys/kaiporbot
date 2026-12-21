@@ -14,6 +14,7 @@ import { profileInitials } from "@/lib/profile-name";
 import { Switch, SettingsTag } from "../SettingsPrimitives";
 import { accountLine, useAccountSummary, useYou } from "./account-summary";
 import { devicesDot, devicesPlaceKey, useDevicesSignal, type NavDot } from "./devices-signal";
+import { AppIcon } from "../AppIcon";
 import { usePhonePlaceState } from "./phone-status";
 import type { SettingsPlace } from "./settings-context";
 import { OWNERS, pageById, type SearchHit, type SettingsContext, type SettingsOwner, type SettingsPage, type SettingsPageId } from "./settings-index";
@@ -38,16 +39,6 @@ export function PlaceBadge({ place, size }: { place: Pick<SettingsPlace, "kind" 
       className="grid shrink-0 place-items-center bg-ink/[0.06] font-semibold leading-none text-ink-secondary shadow-[inset_0_0_0_0.5px_var(--settings-edge)]"
       style={{ width: size, height: size, borderRadius: Math.round(size * 0.3), fontSize: Math.max(7, Math.round(size * 0.4)) }}>
       {place.kind === "computer" && !place.named ? <Laptop size={glyph} /> : placeInitials(place.name)}
-    </span>
-  );
-}
-
-export function AppIcon({ size }: { size: number }) {
-  // A 0.5 px edge keeps the tile's shape on a dark sheet, where its own black would melt into Midnight's.
-  return (
-    <span className="relative shrink-0" style={{ width: size, height: size }}>
-      <img src="/app-icon.svg" alt="" width={size} height={size} className="rounded-[6px]" style={{ width: size, height: size }} />
-      <span aria-hidden="true" className="absolute inset-0 rounded-[6px] shadow-[inset_0_0_0_0.5px_var(--settings-edge)]" />
     </span>
   );
 }
@@ -439,4 +430,3 @@ export function searchLocation(hit: SearchHit, place: SettingsPlace, ctx: Settin
   if (entry.id.startsWith("page:") && (entry.page === "overview" || entry.page === "account" || entry.page === "app")) return "";
   return parts.join(" › ");
 }
-

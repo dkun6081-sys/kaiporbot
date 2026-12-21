@@ -5,7 +5,7 @@
 // only when it is this app's own (the installer's `chooseName` and `ownedBy`).
 import { desktopEntry } from "./launchers.mjs";
 
-const STAGING = /^\.mausbot-[0-9a-f]{16}\.staging$/;
+const STAGING = /^\.kaiporbot-[0-9a-f]{16}\.staging$/;
 
 export const isDesktopFile = (file) => file?.desktop === true;
 

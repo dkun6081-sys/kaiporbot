@@ -1,7 +1,6 @@
 // The packaged desktop app keeps the key its MCP sign-ins are sealed with in the operating system's encrypted
-// credential document, beside the pasted keys. The embedded server gets it in its environment at start and seals the
-// sign-ins in its data folder itself. Anywhere the system has no real encryption (Linux on the "basic_text" backend,
-// or none at all) there is no key, and the server keeps the owner-only plain file.
+// credential document. If real encryption is unavailable, the app locks sign-in persistence instead of writing tokens
+// in plain text. Non-packaged server deployments use the server's owner-only file store.
 import { randomBytes } from "node:crypto";
 
 export const MCP_SIGN_IN_KEY_CREDENTIAL = "mcpSignInKey";
@@ -25,10 +24,14 @@ export function createMcpSignInKey({ packaged, available, unreadable, read, upda
       if (!packaged) return;
       // A credential document that could not be read may hold the key: the server keeps nothing on disk this launch.
       if (unreadable()) { mode = "locked"; return; }
+      if (stored(read())) { mode = "sealed"; return; }
       let real = false;
       try { real = await available(); } catch {}
-      if (!real) return;
-      if (stored(read())) { mode = "sealed"; return; }
+      if (!real) {
+        mode = "locked";
+        log("mcp sign-in key encryption unavailable; MCP sign-ins are locked");
+        return;
+      }
       try {
         await update((credentials) => (stored(credentials) ? credentials : { ...credentials, [MCP_SIGN_IN_KEY_CREDENTIAL]: newKey() }));
       } catch (error) {

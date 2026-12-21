@@ -2,6 +2,9 @@ import nativeText from "./native-text.cjs";
 import { namedDevice, screenFixLabel, screenLine } from "./screen-words.mjs";
 import { dotIcons } from "./color-dot.mjs";
 
+const DEFAULT_APP_NAME = "OpenMausBot";
+const appLabel = (text, appName) => text.replaceAll(DEFAULT_APP_NAME, appName);
+
 /** The device word the person knows this computer by. */
 export const deviceWord = (platform = process.platform) => platform === "darwin" ? "Mac" : platform === "win32" ? "PC" : "computer";
 
@@ -48,7 +51,8 @@ export function indicatorText({ clouds, using, bots = [], paused, pauseError, sc
 /** How long lending has to stay broken before a notification says so: a blip is no news. */
 const NOTICE_AFTER_MS = 10 * 60_000;
 
-export function createLendingIndicator({ Tray, Menu, nativeImage, iconPath, onPause, onResume, onActivity, onTerminal, onStartScreen = () => {}, onQuit = null, device = deviceWord(), t = nativeText.englishText.t, Notification = null, setTimer = setTimeout, clearTimer = clearTimeout }) {
+export function createLendingIndicator({ Tray, Menu, nativeImage, iconPath, onPause, onResume, onActivity, onTerminal, onStartScreen = () => {}, onQuit = null, appName = DEFAULT_APP_NAME, device = deviceWord(), t = nativeText.englishText.t, Notification = null, setTimer = setTimeout, clearTimer = clearTimeout }) {
+  const displayName = typeof appName === "string" && appName.trim() ? appName.trim() : DEFAULT_APP_NAME;
   let tray = null;
   let shown = null;
   const dot = dotIcons(nativeImage);
@@ -79,7 +83,7 @@ export function createLendingIndicator({ Tray, Menu, nativeImage, iconPath, onPa
     const fix = screen ? screenFixLabel(view.screen, t) : null;
     const said = [...acting.map(bot => bot.label), ...line ? [line] : []].join(". ");
     const typing = view.typing && !view.pauseError ? t("native.lendTray.typing", { device: namedDevice(device, t) }) : null;
-    tray.setToolTip(`OpenMausBot: ${said}${pending ? `. ${pending}` : ""}${screen ? `. ${screen}` : ""}${problems.length ? `. ${problems.join(". ")}` : ""}`);
+    tray.setToolTip(`${displayName}: ${said}${pending ? `. ${pending}` : ""}${screen ? `. ${screen}` : ""}${problems.length ? `. ${problems.join(". ")}` : ""}`);
     // Electron shows a tray title beside the icon on macOS only.
     tray.setTitle?.(title);
     tray.setContextMenu(Menu.buildFromTemplate([
@@ -98,7 +102,7 @@ export function createLendingIndicator({ Tray, Menu, nativeImage, iconPath, onPa
         // Electron 43 ticks a checkbox on click by itself: the menu keeps the saved choice until the person confirms one.
         click: () => { draw(view); onTerminal(!view.terminal); } }],
       { label: t("native.lendTray.activity"), click: () => onActivity() },
-      ...onQuit ? [{ type: "separator" }, { label: t("native.tray.quit"), click: () => onQuit() }] : [],
+      ...onQuit ? [{ type: "separator" }, { label: appLabel(t("native.tray.quit"), displayName), click: () => onQuit() }] : [],
     ]));
   };
   return {

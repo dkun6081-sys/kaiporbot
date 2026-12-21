@@ -107,6 +107,19 @@ describe("sidebar top row", () => {
     expect(end).toBeGreaterThan(start);
     return html.slice(start, end);
   };
+
+  it("shows the Kaipor logo and name in expanded and compact desktop sidebars", () => {
+    desktop();
+    const expanded = render();
+    expect(expanded).toContain("data-kaipor-brand");
+    expect(expanded).toContain('src="/kaiporbot-app-icon-light.png"');
+    expect(expanded).toContain("Kaipor Bot");
+
+    fixture.density = "icons";
+    const compact = render();
+    expect(compact).toContain("data-kaipor-brand");
+    expect(compact).toContain("Kaipor Bot");
+  });
   const classesOf = (html: string, attribute: string) => {
     const match = new RegExp(`${attribute}(?:="[^"]*")? class="([^"]*)"`).exec(html);
     expect(match, attribute).not.toBeNull();

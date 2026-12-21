@@ -1,13 +1,13 @@
 import { canManage, canReach } from "./peer-roster.ts";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MOVE_BOT_FIELDS, moveKindsRoute, type MoveKindsDeps } from "./cloud-send-kinds.ts";
 import { chiefLevel, readTeamRolesWith } from "./chief-level.ts";
 import { DATA_DIR } from "./config.ts";
 import type { ModelSelection } from "./contracts.ts";
-import { defaultBotPatchRefusal, ensureDefaultBot } from "./default-bot.ts";
+import { applicationDefaultBotName, defaultBotPatchRefusal, ensureDefaultBot } from "./default-bot.ts";
 import { writeMemoryDoc } from "./memory-store.ts";
 import * as mdb from "./message-db.ts";
 import { Store, type BotRecord } from "./store.ts";
@@ -31,7 +31,29 @@ function seededBefore(store: Store): BotRecord {
 
 describe("MausBot, every person's helper", () => {
   beforeEach(() => rmSync(DATA_DIR, { recursive: true, force: true }));
-  afterEach(() => readTeamRolesWith(() => null));
+  afterEach(() => {
+    readTeamRolesWith(() => null);
+    vi.unstubAllEnvs();
+  });
+
+  it("uses the desktop product name for a new default bot", () => {
+    expect(applicationDefaultBotName({})).toBe("MausBot");
+    vi.stubEnv("OMB_DEFAULT_BOT_NAME", " Kaipor Bot ");
+    expect(applicationDefaultBotName()).toBe("Kaipor Bot");
+
+    const fresh = new Store(selection);
+    expect(boot(fresh)?.name).toBe("Kaipor Bot");
+  });
+
+  it("migrates an untouched legacy default bot and preserves a later custom name", () => {
+    vi.stubEnv("OMB_DEFAULT_BOT_NAME", "Kaipor Bot");
+    const legacy = new Store(selection);
+    const seeded = seededBefore(legacy);
+    expect(boot(legacy)).toMatchObject({ id: seeded.id, name: "Kaipor Bot" });
+
+    legacy.patchBot(seeded.id, { name: "Jarvis" });
+    expect(boot(legacy)).toMatchObject({ id: seeded.id, name: "Jarvis" });
+  });
 
   it("gives a fresh install one MausBot, its Chief, in chrome, introduced once", () => {
     const store = new Store(selection);

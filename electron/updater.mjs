@@ -25,6 +25,7 @@ export { quietSignals } from "./update-when-quiet-main.mjs";
 const require = createRequire(import.meta.url);
 
 let autoUpdater = null;
+const KAIPORBOT_AUTO_UPDATES_ENABLED = false;
 let win = null;
 let state = { status: "idle" };
 let updaterCoordinator = null;
@@ -309,6 +310,13 @@ export function startUpdater(signals = null, given = null) {
   if (!releaseBuild()) {
     updaterCoordinator = null;
     setState({ status: "idle" });
+    return;
+  }
+  if (!KAIPORBOT_AUTO_UPDATES_ENABLED) {
+    autoUpdater = null;
+    updaterCoordinator = null;
+    quiet = null;
+    setState({ status: "error", message: UPDATE_TEXT.unavailable, messageCode: "unavailable" });
     return;
   }
   try {
