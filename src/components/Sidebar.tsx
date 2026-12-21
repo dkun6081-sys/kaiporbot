@@ -1,6 +1,6 @@
 import { groupDisplayName } from "@/lib/group-name";
 import { SidebarIdentity } from "./SidebarIdentity";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch } from "react";
 import { createPortal } from "react-dom";
 import { Archive, Check, ChevronRight, ClipboardCopy, Crown, FolderInput, FolderPlus, LayoutTemplate, Loader2, MessageSquarePlus, MoreHorizontal, Network, Pencil, Phone, Pin, Plus, SquarePen, TextQuote, Trash2, Users, X } from "lucide-react";
 import { botPendingQueued, botRoutineRuns, sameBotRowProps, sidebarState } from "./sidebar-state"; import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select"; import { useStoreRef } from "@/state/store-ref"; import { sameDrawnBots } from "@/lib/drawn-bots";
@@ -80,7 +80,7 @@ import { useCloudOwner } from "./CloudOwner"; import { OtherPlaceLine } from "./
 import { SidebarFold } from "./SidebarFold";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
 import { NeedsYouButton, OwnerPickerHost } from "./TeamOwner"; import { SidebarPeople } from "./SidebarPeople"; import { SidebarInboxButton, SidebarInboxRow } from "./SidebarInboxRow"; import { TeamSideSwitch, useTeamSideLists } from "./TeamSideSwitch"; import { SidebarActiveThreads } from "./SidebarActiveThreads"; import { setAttentionPinned, useAttentionPinned } from "./inbox/attention-pinned"; import { useInboxSupport } from "@/state/inbox";
-import { TeamMenuItems } from "./SidebarTeamMenu";
+import { TeamMenuItems, useSidebarTeamMenuPosition } from "./SidebarTeamMenu";
 import { MENU_ITEM, MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
 export { TeamMenuItems };
 import { SidebarResizeHandle, useSidebarWidth } from "./SidebarResizeHandle";
@@ -930,24 +930,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
   const [teamSettings, setTeamSettings] = useState<string | null>(null);
   const teamSettingsAllowed = useOwnerOrAdmin(), canManageDepartment = useDepartmentManageCheck(), canOpenDepartment = useDepartmentOpenCheck();
   const teamMotion = useHeldMenuMotion(teamMenu);
-  const teamMenuRef = useRef<HTMLDivElement>(null);
-  const teamMenuReturn = useRef<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    if (!teamMenu) return;
-    const place = () => {
-      const menu = teamMenuRef.current;
-      if (!menu) return;
-      const bounds = menu.getBoundingClientRect();
-      const x = Math.max(8, Math.min(teamMenu.x, window.innerWidth - bounds.width - 8));
-      const y = Math.max(8, Math.min(teamMenu.y, window.innerHeight - bounds.height - 8));
-      if (x !== teamMenu.x || y !== teamMenu.y) {
-        setTeamMenu(current => current?.name === teamMenu.name ? { ...current, x, y } : current);
-      }
-    };
-    place();
-    window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
-  }, [teamMenu]);
+  const teamMenuRef = useSidebarTeamMenuPosition(teamMenu, setTeamMenu), teamMenuReturn = useRef<HTMLElement | null>(null);
   const closeTeamMenu = () => {
     (teamMenuReturn.current?.isConnected ? teamMenuReturn.current : sidebarRef.current)?.focus();
     setTeamMenu(null);
