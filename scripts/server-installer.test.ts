@@ -236,6 +236,8 @@ describe.skipIf(!posix)("deploy/install.sh", () => {
     ["port 80 taken", { env: { FAKE_SS_80: 'LISTEN 0 511 0.0.0.0:80 0.0.0.0:* users:(("nginx",pid=812,fd=6))' } }, /^Port 80 is already in use by nginx\. Stop what uses it \(for example: sudo systemctl disable --now nginx\)/],
     ["port 80 taken by another container", { env: { FAKE_SS_80: 'LISTEN 0 4096 0.0.0.0:80 0.0.0.0:* users:(("docker-proxy",pid=9,fd=4))' } }, /^Port 80 is already in use by another Docker container\. Find it with: sudo docker ps/],
     ["port 443 taken by an unnamed program", { env: { FAKE_SS_443: "LISTEN 0 511 0.0.0.0:443 0.0.0.0:*" } }, /^Port 443 is already in use\. Stop what uses it, then run this again\.$/],
+    ["port 443 taken on the requested bind address", { env: { OMB_INSTALL_BIND_ADDRESS: "127.0.0.1", FAKE_SS_443: 'LISTEN 0 511 127.0.0.1:443 0.0.0.0:* users:(("nginx",pid=812,fd=6))' } }, /^Port 443 is already in use for 127\.0\.0\.1 by nginx\./],
+    ["port 443 taken by a wildcard listener when binding to loopback", { env: { OMB_INSTALL_BIND_ADDRESS: "127.0.0.1", FAKE_SS_443: 'LISTEN 0 511 0.0.0.0:443 0.0.0.0:* users:(("nginx",pid=812,fd=6))' } }, /^Port 443 is already in use for 127\.0\.0\.1 by nginx\./],
     ["a domain with no record", { env: { FAKE_DNS: "" } }, /^maus\.example\.com does not resolve yet\. Add an A record for it pointing at 203\.0\.113\.7/],
     ["a domain that points elsewhere", { env: { FAKE_DNS: "198.51.100.9" } }, /^maus\.example\.com points at 198\.51\.100\.9, not at this server \(203\.0\.113\.7\)\. Change its A record to 203\.0\.113\.7/],
     ["Let's Encrypt blocked", { env: { FAKE_BLOCKED: "acme-v02.api.letsencrypt.org" } }, /^This server can't reach acme-v02\.api\.letsencrypt\.org over HTTPS \(port 443\)\. Allow outbound HTTPS/],
@@ -256,6 +258,20 @@ describe.skipIf(!posix)("deploy/install.sh", () => {
     expect(result.stderr).toContain("fix the 1 line(s) marked FIX above. Nothing was changed.");
     expect(result.docker.filter((call) => !READS.test(call))).toEqual([]);
     expect(existsSync(result.install)).toBe(false);
+  });
+
+  it("does not mistake a listener on another loopback address for a conflict", () => {
+    const result = run(["--check", "--domain", "maus.example.com"], { env: { OMB_INSTALL_BIND_ADDRESS: "127.0.0.1", FAKE_SS_443: 'LISTEN 0 4096 127.0.0.2:443 0.0.0.0:* users:(("outbound-proxy",pid=1937,fd=4))' } });
+    expect(result.status).toBe(0);
+    expect(result.fixes).toEqual([]);
+    expect(result.stdout).toContain("  ok    ports 80 and 443: free at 127.0.0.1");
+  });
+
+  it("rejects an unsupported bind address before changing anything", () => {
+    const result = run(["--check", "--domain", "maus.example.com"], { env: { OMB_INSTALL_BIND_ADDRESS: "0.0.0.0" } });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("OMB_INSTALL_BIND_ADDRESS only supports 127.0.0.1");
+    expect(result.calls).toEqual([]);
   });
 
   it("names every blocked address in one line, and both ghcr.io failures when the registry is cut off", () => {
@@ -342,6 +358,16 @@ describe.skipIf(!posix)("deploy/install.sh", () => {
     expect(result.docker.some((call) => call.includes("openmausbot pair"))).toBe(false);
     expect(result.stdout).toContain("Or open https://maus.example.com/pair and sign in with an emailed code as: owner@example.com");
     expect(result.stdout).toContain(`Your data: ${result.install}/data`);
+  });
+
+  it("publishes Caddy only on loopback when requested and keeps the setting on repair", () => {
+    const first = run(["--domain", "maus.example.com"], { env: { OMB_INSTALL_BIND_ADDRESS: "127.0.0.1" } });
+    expect(first.status).toBe(0);
+    expect(readFileSync(join(first.install, ".env"), "utf8")).toContain("OMB_INSTALL_BIND_ADDRESS=127.0.0.1\n");
+    expect(readFileSync(join(first.install, "compose.yaml"), "utf8")).toContain('      - "127.0.0.1:80:80"\n      - "127.0.0.1:443:443"');
+    const repaired = run(["--domain", "maus.example.com"], {}, { dir: first.dir });
+    expect(repaired.status).toBe(0);
+    expect(readFileSync(join(repaired.install, "compose.yaml"), "utf8")).toContain('      - "127.0.0.1:80:80"\n      - "127.0.0.1:443:443"');
   });
 
   it("says, before anything is downloaded, when the version it would install has no bots' sandbox", () => {

@@ -437,7 +437,7 @@ old_installer_layout() { [ -f compose.yaml ] && grep -qF "$INSTALLER_MARK" compo
 old_repository_layout() { [ -f docker-compose.yml ] && grep -q '^ *network_mode: "service:omb"' docker-compose.yml; }
 move_installer_layout() {
   cp -p compose.yaml "$STATE/compose.yaml.before" && cp -p Caddyfile "$STATE/Caddyfile.before" || return 1
-  installer_compose >compose.yaml.update.tmp && mv compose.yaml.update.tmp compose.yaml &&
+  installer_compose >compose.yaml.update.tmp && apply_installer_bind_address compose.yaml.update.tmp && mv compose.yaml.update.tmp compose.yaml &&
     installer_caddyfile >Caddyfile.update.tmp && mv Caddyfile.update.tmp Caddyfile
 }
 # The 404 for the platform admin route is a second wall: the server refuses that route through any proxy anyway. So a
@@ -536,6 +536,19 @@ volumes:
       device: tmpfs
       o: mode=1777,size=1m
 COMPOSE
+}
+apply_installer_bind_address() {
+  local file address tmp
+  file=$1
+  address=$(sed -n 's/^OMB_INSTALL_BIND_ADDRESS=//p' .env 2>/dev/null | tail -n 1)
+  case "$address" in
+    "") return 0 ;;
+    127.0.0.1) ;;
+    *) refuse "The saved OMB_INSTALL_BIND_ADDRESS is not supported. Remove it from .env or set it to 127.0.0.1, then run this update again." ;;
+  esac
+  tmp="$file.bind.tmp"
+  sed 's#      - "80:80"#      - "127.0.0.1:80:80"#; s#      - "443:443"#      - "127.0.0.1:443:443"#' "$file" >"$tmp" || return 1
+  chmod 644 "$tmp" && mv "$tmp" "$file"
 }
 installer_caddyfile() {
   cat <<'CADDY'

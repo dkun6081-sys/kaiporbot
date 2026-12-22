@@ -608,6 +608,7 @@ ${hint}
 
   it("moves an install the installer made with Caddy in the server's network to the current files, and back on rollback", () => {
     const box = install();
+    const bindEnv = `${ENV}OMB_INSTALL_BIND_ADDRESS=127.0.0.1\n`;
     const oldCompose = `# Written by MausBot's installer (deploy/install.sh), and written again each time it runs.
 name: openmausbot
 services:
@@ -618,6 +619,7 @@ services:
     network_mode: "service:omb"
 `;
     const oldCaddyfile = "{$DOMAIN} {\n\treverse_proxy 127.0.0.1:8799\n}\n";
+    writeFileSync(join(box.deploy, ".env"), bindEnv);
     writeFileSync(join(box.deploy, "compose.yaml"), oldCompose);
     writeFileSync(join(box.deploy, "Caddyfile"), oldCaddyfile);
     expect(box.run(["--check"]).stdout).toContain("It would also move Caddy to its own container");
@@ -630,11 +632,13 @@ services:
     const compose = readFileSync(join(box.deploy, "compose.yaml"), "utf8");
     expect(compose).not.toContain("network_mode");
     expect(compose).toContain("- edge:/run/openmausbot");
+    expect(compose).toContain('- "127.0.0.1:80:80"');
+    expect(compose).toContain('- "127.0.0.1:443:443"');
     expect(readFileSync(join(box.deploy, "Caddyfile"), "utf8")).toContain("reverse_proxy unix//run/openmausbot/http.sock");
     expect(box.run(["--rollback", "--yes"]).status).toBe(0);
     expect(readFileSync(join(box.deploy, "compose.yaml"), "utf8")).toBe(oldCompose);
     expect(readFileSync(join(box.deploy, "Caddyfile"), "utf8")).toBe(oldCaddyfile);
-    expect(box.env()).toBe(ROLLED_BACK);
+    expect(box.env()).toBe(`${bindEnv}OMB_IMAGE=${OLD.refs[1]}\n`);
   });
 
   it("says how to move this repository's docker-compose.yml when it still has Caddy in the server's network", () => {
