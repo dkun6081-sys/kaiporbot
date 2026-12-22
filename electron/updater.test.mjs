@@ -10,11 +10,17 @@ import { cloudPageSenderAllowed } from "./cloud-home.mjs";
 import { otherOwnClouds, ownCloud } from "./cloud-list.mjs";
 import environments from "./environments.cjs";
 import localOriginModule from "./local-origin.cjs";
+import { withPlacePage } from "./place-page-test-fixture.mjs";
 
 const LOCAL = "http://127.0.0.1:8799";
 const CLOUD = "https://home-7f3k2.fly.dev";
 const OTHER = "https://bots.example.test";
 const OWN = "https://omb-c-a.fly.dev";
+const HOMELAB = "https://homelab-deb.example.test";
+const updaterGate = readFileSync(new URL("./updater.mjs", import.meta.url), "utf8")
+  .match(/const KAIPORBOT_AUTO_UPDATES_ENABLED = (true|false);/);
+if (!updaterGate) throw new Error("Kaipor Bot's updater gate must stay explicit");
+const whenUpdaterEnabled = it.skipIf(updaterGate[1] !== "true");
 
 const fixture = vi.hoisted(() => ({
   autoUpdater: null, handlers: new Map(), home: "", appListeners: new Map(), powerListeners: new Map(), battery: false,
@@ -59,11 +65,11 @@ function mainRule() {
     mainWindow: window,
     environmentsState: { environments: [], activeId: environments.LOCAL_ID },
     cloudAccount: { homeTarget: () => ({ origin: CLOUD }), state: () => ({ status: "connected", account: { id: "a1" } }), isOwnCloud: () => false },
-    rememberedHome: null, savedCloudHomeOrigin, cloudSignInRestored: true,
+    ownHome: { home: () => ({ id: "homelab", origin: HOMELAB }) }, rememberedHome: null, savedCloudHomeOrigin, cloudSignInRestored: true,
     // ensureCloudAccount's world: a packaged app, and a sign-in client whose state the test sets.
     app: { isPackaged: true, getPath: () => "/unused", getVersion: () => "1.0.0" }, process: { platform: "darwin", env: {} }, cloudTarget,
     path: { join: (...parts) => parts.join("/") }, os: { hostname: () => "mac" }, shell: {}, safeStorage: {},
-    createCloudAccountStore: () => ({}), cloudEncryption: {}, cloudAccountStore: () => ({}), cloudSync: { accountChanged: () => {} }, accounts: { tell: () => {} }, rememberCloudHome: () => {}, rememberedCloudHome, computerSharing: null, updatesConsent: null, botLink,
+    createCloudAccountStore: () => ({}), cloudEncryption: {}, cloudAccountStore: () => ({}), cloudSync: { accountChanged: () => {} }, talk: { placeChanged: () => {} }, accounts: { tell: () => {} }, rememberCloudHome: () => {}, rememberedCloudHome, computerSharing: null, updatesConsent: null, botLink,
     sendUpdaterState: () => {}, refreshCloudMenus: () => {}, announceCloudReady: () => {}, installCloudPlanIpc: () => {}, slog: () => {},
     includedX: { onState: async () => {} }, includedPages: { onState: async () => {} }, cloudPower: { changed: () => {}, awaiting: () => false }, cloudLogins: { kick: () => {} },
     createCloudAccountClient: (options) => {
@@ -74,13 +80,13 @@ function mainRule() {
         isOwnCloud: (origin) => signIn.state.status === "connected" && (signIn.state.clouds ?? []).some(cloud => ownCloud(cloud) && cloud.origin === origin),
       };
     },
-  });
+  }); withPlacePage(context);
   vm.runInContext(`${source.slice(start, end)}\n${source.slice(signInStart, signInEnd)}`, context);
   const show = (shown, activeId = environments.LOCAL_ID) => {
     window.webContents = shown.webContents;
     context.environmentsState = {
       environments: [{ id: "cloud", name: "My Cloud", origin: CLOUD }, { id: "vps", name: "VPS", origin: OTHER },
-        { id: "own", name: "Client A", origin: OWN, cloud: { id: "c-a", role: "owner" } }],
+        { id: "own", name: "Client A", origin: OWN, cloud: { id: "c-a", role: "owner" } }, { id: "homelab", name: "homelab-deb", origin: HOMELAB, kind: "remote" }],
       activeId,
     };
   };
@@ -123,12 +129,30 @@ async function load(pageAllowed, serverPage = undefined, confirmRestart = undefi
   return { updater, autoUpdater, handlers: fixture.handlers };
 }
 
+it("keeps Kaipor Bot updates unavailable until its downstream feed is enabled", async () => {
+  const { updater, autoUpdater, handlers } = await load(() => true);
+  updater.startUpdater(null, { autoUpdates: () => true, setAutoUpdates: vi.fn() });
+
+  expect(handlers.get("update:get-state")({})).toMatchObject({ status: "error", messageCode: "unavailable" });
+  expect(updater.appUpdater().state()).toBeNull();
+  expect(updater.unattendedUpdates()).toBe("none");
+  expect(autoUpdater.checkForUpdates).not.toHaveBeenCalled();
+  expect(autoUpdater.downloadUpdate).not.toHaveBeenCalled();
+  expect(autoUpdater.quitAndInstall).not.toHaveBeenCalled();
+  expect(autoUpdater.autoDownload).toBeUndefined();
+});
+
 const settle = async () => {
   for (let index = 0; index < 10; index += 1) await Promise.resolve();
 };
 
+const releasedResources = process.resourcesPath;
+const releaseResources = (folder) => writeFileSync(join(folder, "app-update.yml"), "provider: github\n");
+
 beforeEach(() => {
   fixture.home = mkdtempSync(join(tmpdir(), "omb-updater-home-"));
+  releaseResources(fixture.home);
+  process.resourcesPath = fixture.home;
   localOriginModule.setLocalOrigin(LOCAL);
   fixture.appListeners.clear();
   fixture.powerListeners.clear();
@@ -140,6 +164,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.clearAllTimers();
   vi.useRealTimers();
+  process.resourcesPath = releasedResources;
   rmSync(fixture.home, { recursive: true, force: true });
 });
 
@@ -233,11 +258,34 @@ it("another Cloud of the person's own gets the update bridge as My Cloud's page 
   expect(has(OWN, "own")).toBe(false);
 });
 
-it("a downloaded update installs when the app quits, except a system package, which is the person's to install", async () => {
+it("the self-hosted server this app made its own home gets the update bridge; another server, or a stray frame of it, does not", () => {
+  const rule = mainRule();
+  const has = (origin, activeId) => {
+    rule.show(page(origin), activeId);
+    return "updater" in bridgeFor(origin, { rule }).bridge;
+  };
+  rule.show(page(HOMELAB), "homelab");
+  expect(rule.offered(page(HOMELAB).event)).toBe(false);
+  const shown = page(HOMELAB);
+  rule.show(shown, "homelab");
+  expect(rule.offered(shown.event)).toBe(true);
+  expect(rule.pageAllowed(shown.event)).toBe(true);
+  expect(has(HOMELAB, "homelab")).toBe(true);
+  expect(has(OTHER, "vps")).toBe(false);
+  // Not the main frame of the shown page, or another page altogether.
+  expect(rule.pageAllowed({ sender: shown.webContents, senderFrame: { url: `${HOMELAB}/` } })).toBe(false);
+  expect(rule.pageAllowed(page(HOMELAB).event)).toBe(false);
+  // The window shows the home server's origin only while it is the active server.
+  rule.show(shown, "vps");
+  expect(rule.pageAllowed(shown.event)).toBe(false);
+});
+
+whenUpdaterEnabled("a downloaded update installs when the app quits, except a system package, which is the person's to install", async () => {
   const platform = Object.getOwnPropertyDescriptor(process, "platform");
   const resourcesPath = process.resourcesPath;
   const appImage = process.env.APPIMAGE;
   const resources = mkdtempSync(join(tmpdir(), "omb-updater-package-"));
+  releaseResources(resources);
   try {
     for (const [os, marker, image, installsOnQuit] of [
       ["darwin", null, null, true],
@@ -279,11 +327,12 @@ it("a .deb tree on a computer with no apt-get is told why, instead of a sudo com
   }
 });
 
-it("a downloaded update installs by itself at a quiet moment on macOS and Windows, and Linux installs stay the person's", async () => {
+whenUpdaterEnabled("a downloaded update installs by itself at a quiet moment on macOS and Windows, and Linux installs stay the person's", async () => {
   const platform = Object.getOwnPropertyDescriptor(process, "platform");
   const resourcesPath = process.resourcesPath;
   const appImage = process.env.APPIMAGE;
   const resources = mkdtempSync(join(tmpdir(), "omb-updater-quiet-"));
+  releaseResources(resources);
   const quiet = { locked: () => true, idleMs: () => 0, typedAt: () => 0, shown: () => true, busy: () => null, work: async () => null, watch: () => {} };
   try {
     for (const [os, marker, image, installs] of [
@@ -318,7 +367,7 @@ it("a downloaded update installs by itself at a quiet moment on macOS and Window
   }
 });
 
-it("with automatic updates off, nothing is fetched or installed by itself, a staged update waits for Restart, and Check for updates still works", async () => {
+whenUpdaterEnabled("with automatic updates off, nothing is fetched or installed by itself, a staged update waits for Restart, and Check for updates still works", async () => {
   const platform = Object.getOwnPropertyDescriptor(process, "platform");
   const quiet = { locked: () => true, idleMs: () => 0, typedAt: () => 0, shown: () => true, busy: () => null, work: async () => null, watch: () => {} };
   try {
@@ -361,7 +410,7 @@ it("automatic updates are only switched from this app's window", async () => {
   expect(() => handlers.get("update:set-automatic")({}, false)).toThrow(/only available/);
 });
 
-it("My Cloud's page hears \"Restart to update\" once the sign-in it loaded before is restored", async () => {
+whenUpdaterEnabled("My Cloud's page hears \"Restart to update\" once the sign-in it loaded before is restored", async () => {
   const rule = mainRule();
   rule.launching();
   const { updater, autoUpdater, handlers } = await load(rule.pageAllowed);
@@ -391,7 +440,24 @@ it("My Cloud's page hears \"Restart to update\" once the sign-in it loaded befor
   expect(other.webContents.send).not.toHaveBeenCalled();
 });
 
-it("downloads an update by itself: the first check after launch starts it, and nothing restarts", async () => {
+it("a local build without app-update.yml never checks for updates, so it shows no update error", async () => {
+  rmSync(join(fixture.home, "app-update.yml"));
+  const rule = mainRule();
+  const local = page(LOCAL);
+  rule.show(local);
+  const { updater, autoUpdater, handlers } = await load(rule.pageAllowed);
+  updater.attachUpdaterWindow(rule.window);
+  updater.startUpdater();
+
+  await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+  await handlers.get("update:check")(local.event);
+  await settle();
+
+  expect(autoUpdater.checkForUpdates).not.toHaveBeenCalled();
+  expect(handlers.get("update:get-state")(local.event).status).toBe("idle");
+});
+
+whenUpdaterEnabled("downloads an update by itself: the first check after launch starts it, and nothing restarts", async () => {
   const rule = mainRule();
   const local = page(LOCAL);
   rule.show(local);
@@ -411,7 +477,7 @@ it("downloads an update by itself: the first check after launch starts it, and n
 });
 
 
-it("releases a stalled download's wake lock after an hour and releases a fresh one on quit", async () => {
+whenUpdaterEnabled("releases a stalled download's wake lock after an hour and releases a fresh one on quit", async () => {
   const { updater, autoUpdater } = await load(() => true);
   autoUpdater.downloadUpdate = vi.fn(() => new Promise(() => {}));
   updater.startUpdater();
@@ -432,7 +498,7 @@ it("releases a stalled download's wake lock after an hour and releases a fresh o
   expect(fixture.blocker.stop).toHaveBeenCalledTimes(2);
 });
 
-it("lets the computer sleep while an update downloads on battery, and holds it awake once plugged in", async () => {
+whenUpdaterEnabled("lets the computer sleep while an update downloads on battery, and holds it awake once plugged in", async () => {
   const { updater, autoUpdater } = await load(() => true);
   autoUpdater.downloadUpdate = vi.fn(() => new Promise(() => {}));
   fixture.battery = true;
@@ -459,7 +525,7 @@ it("lets the computer sleep while an update downloads on battery, and holds it a
   expect(fixture.blocker.stop).toHaveBeenCalledTimes(2);
 });
 
-it("checks quietly after resume and respects the automatic updates switch", async () => {
+whenUpdaterEnabled("checks quietly after resume and respects the automatic updates switch", async () => {
   const { updater, autoUpdater, handlers } = await load(() => true);
   let automatic = true;
   updater.startUpdater(null, { autoUpdates: () => automatic });
@@ -510,7 +576,7 @@ it("My Cloud's page reads and drives the update channels, and another server's p
   for (const channel of channels) expect(() => handlers.get(channel)(local.event), channel).not.toThrow();
 });
 
-it("sends update news only to a page allowed to read it", async () => {
+whenUpdaterEnabled("sends update news only to a page allowed to read it", async () => {
   const rule = mainRule();
   const { updater, autoUpdater, handlers } = await load(rule.pageAllowed);
   updater.attachUpdaterWindow(rule.window);
@@ -539,7 +605,7 @@ it("sends update news only to a page allowed to read it", async () => {
   expect(other.webContents.send).not.toHaveBeenCalled();
 });
 
-it("sends updater progress to a reopened window without restarting the updater", async () => {
+whenUpdaterEnabled("sends updater progress to a reopened window without restarting the updater", async () => {
   const rule = mainRule();
   const first = page(LOCAL);
   rule.show(first);
@@ -565,7 +631,7 @@ it("sends updater progress to a reopened window without restarting the updater",
   expect(vi.getTimerCount()).toBe(timerCount);
 });
 
-it("a server's page the window shows may ask for the app's own update: it learns only what was done, and nothing restarts unless the person says so", async () => {
+whenUpdaterEnabled("a server's page the window shows may ask for the app's own update: it learns only what was done, and nothing restarts unless the person says so", async () => {
   const rule = mainRule();
   const other = page(OTHER);
   rule.show(other, "vps");

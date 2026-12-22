@@ -520,8 +520,95 @@ describe.skipIf(!posix)("deploy/update.sh", () => {
     expect(kept.state().containers.omb.image).toBe(NEW.id);
   });
 
+  // The three Caddyfiles the installer has written (127.0.0.1 ports, then sockets, then without the password hint).
+  const installerHandle = (proxy: string, hint: string) => `{$DOMAIN} {
+	encode zstd gzip
+
+	# Webhook ingress is designed to be reachable by third parties (it has its
+	# own per-hook secrets), so it sits outside any login. The path is passed
+	# through unchanged: the receiver routes on /hooks/<id>.
+	handle /hooks/* {
+		reverse_proxy ${proxy === "tcp" ? "127.0.0.1:8800" : "unix//run/openmausbot/hooks.sock"}
+	}
+
+	handle {
+${hint}
+		reverse_proxy ${proxy === "tcp" ? "127.0.0.1:8799" : "unix//run/openmausbot/http.sock"} {
+			# SSE: stream events as they arrive
+			flush_interval -1${proxy === "tcp" ? "" : `
+			# Compression is \`encode\`'s job above; the server would gzip its
+			# JSON on its socket otherwise, as for the phone tunnel.
+			header_up -Accept-Encoding`}
+		}
+	}
+}
+`;
+  const passwordHint = `		# Optional second wall in front of pairing (a shared password):
+		#   basic_auth {
+		#     {$BASIC_AUTH_USER} {$BASIC_AUTH_HASH}
+		#   }
+		# and set both variables in .env (hash with \`caddy hash-password\`,
+		# every \`$\` doubled for Compose).`;
+  const pairingHint = `		# No password here: pairing is the login. A basic_auth block would need
+		# variables neither Compose file passes to Caddy, the installer rewrites
+		# this file on every run, and it would refuse clients that send their own
+		# Authorization header. For a second wall, use a tailnet or a firewall.`;
+  const adminRule = `	@platform_admin path_regexp ^/api/bots/[^/]+/bot-api/platform/?$
+	handle @platform_admin {
+		respond 404
+	}
+
+`;
+  const installerCompose = "# Written by MausBot's installer (deploy/install.sh)\nservices:\n  caddy:\n    image: caddy:2\n";
+
+  it.each([
+    ["ports", installerHandle("tcp", passwordHint)],
+    ["sockets with the password hint", installerHandle("socket", passwordHint)],
+    ["sockets", installerHandle("socket", pairingHint)],
+  ])("adds the platform admin rule to the installer's Caddyfile (%s), checked by Caddy, and rolls back its exact file", (_shape, old) => {
+    const box = install();
+    const file = join(box.deploy, "Caddyfile");
+    writeFileSync(join(box.deploy, "compose.yaml"), installerCompose);
+    writeFileSync(file, old);
+    const result = box.run([]);
+    expect(result.status, result.stdout).toBe(0);
+    expect(readFileSync(file, "utf8")).toBe(old.replace("\n\thandle {\n", `\n${adminRule}\thandle {\n`));
+    expect(box.calls().filter((call) => call.includes("caddy validate"))).toEqual([
+      expect.stringMatching(/^compose run --rm --no-deps -T -v \S+\/Caddyfile\.update\.tmp:\/etc\/caddy\/Caddyfile\.update:ro caddy caddy validate /),
+    ]);
+    expect(box.calls()).toContain("compose up -d --no-build --no-deps --force-recreate caddy");
+    expect(box.run(["--rollback", "--yes"]).status).toBe(0);
+    expect(readFileSync(file, "utf8")).toBe(old);
+  });
+
+  // The rule is a second wall (the server refuses that route through any proxy): a Caddyfile it can't be placed in, or
+  // that Caddy refuses with it, stays as it is, and the update goes on.
+  it.each([
+    ["a second site with its own handle", "{$DOMAIN} {\n\thandle {\n\t\treverse_proxy unix//run/openmausbot/http.sock\n\t}\n}\nstatus.example.test {\n\thandle {\n\t\trespond \"ok\"\n\t}\n}\n"],
+    ["no handle", "{$DOMAIN} {\n\tencode gzip\n\treverse_proxy unix//run/openmausbot/http.sock\n}\n"],
+    ["a comment after handle", "{$DOMAIN} {\n\thandle { # the app\n\t\treverse_proxy unix//run/openmausbot/http.sock\n\t}\n}\n"],
+    ["a matcher of the same name, which Caddy refuses twice", "{$DOMAIN} {\n\t@platform_admin path /admin/*\n\trespond @platform_admin 403\n\thandle {\n\t\treverse_proxy unix//run/openmausbot/http.sock\n\t}\n}\n"],
+  ])("updates and leaves a Caddyfile with %s as it is", (_shape, old) => {
+    const box = install();
+    const file = join(box.deploy, "Caddyfile");
+    writeFileSync(join(box.deploy, "compose.yaml"), installerCompose);
+    writeFileSync(file, old);
+    const result = box.run([]);
+    expect(result.status, result.stdout).toBe(0);
+    expect(box.state().containers.omb.image).toBe(NEW.id);
+    expect(readFileSync(file, "utf8")).toBe(old);
+    expect(box.calls().some((call) => call.includes("--force-recreate caddy"))).toBe(false);
+    expect(readdirSync(box.deploy).filter((name) => name.includes("update.tmp"))).toEqual([]);
+    expect(existsSync(join(box.deploy, ".update", "Caddyfile.before"))).toBe(false);
+    expect(box.run(["--rollback", "--yes"]).status).toBe(0);
+    expect(readFileSync(file, "utf8")).toBe(old);
+    expect(box.run([]).status).toBe(0);
+    expect(readFileSync(file, "utf8")).toBe(old);
+  });
+
   it("moves an install the installer made with Caddy in the server's network to the current files, and back on rollback", () => {
     const box = install();
+    const bindEnv = `${ENV}OMB_INSTALL_BIND_ADDRESS=127.0.0.1\n`;
     const oldCompose = `# Written by MausBot's installer (deploy/install.sh), and written again each time it runs.
 name: openmausbot
 services:
@@ -532,6 +619,7 @@ services:
     network_mode: "service:omb"
 `;
     const oldCaddyfile = "{$DOMAIN} {\n\treverse_proxy 127.0.0.1:8799\n}\n";
+    writeFileSync(join(box.deploy, ".env"), bindEnv);
     writeFileSync(join(box.deploy, "compose.yaml"), oldCompose);
     writeFileSync(join(box.deploy, "Caddyfile"), oldCaddyfile);
     expect(box.run(["--check"]).stdout).toContain("It would also move Caddy to its own container");
@@ -544,11 +632,13 @@ services:
     const compose = readFileSync(join(box.deploy, "compose.yaml"), "utf8");
     expect(compose).not.toContain("network_mode");
     expect(compose).toContain("- edge:/run/openmausbot");
+    expect(compose).toContain('- "127.0.0.1:80:80"');
+    expect(compose).toContain('- "127.0.0.1:443:443"');
     expect(readFileSync(join(box.deploy, "Caddyfile"), "utf8")).toContain("reverse_proxy unix//run/openmausbot/http.sock");
     expect(box.run(["--rollback", "--yes"]).status).toBe(0);
     expect(readFileSync(join(box.deploy, "compose.yaml"), "utf8")).toBe(oldCompose);
     expect(readFileSync(join(box.deploy, "Caddyfile"), "utf8")).toBe(oldCaddyfile);
-    expect(box.env()).toBe(ROLLED_BACK);
+    expect(box.env()).toBe(`${bindEnv}OMB_IMAGE=${OLD.refs[1]}\n`);
   });
 
   it("says how to move this repository's docker-compose.yml when it still has Caddy in the server's network", () => {

@@ -196,6 +196,8 @@ test("native window identity distinguishes hosted HTML, companion data, and the 
   assert.equal(env.workspaceWindowTitle(state), "OpenMausBot — Hosted: Old team (old.example)");
   assert.equal(env.workspaceWindowTitle(state, { serverName: "Office", endpoint: "https://c-office.openmausbot.com" }), "OpenMausBot — Connected to: Office (c-office.openmausbot.com)");
   assert.equal(env.workspaceWindowTitle(env.withActive(state, "local")), "OpenMausBot");
+  assert.equal(env.workspaceWindowTitle(state, null, null, undefined, "Kaipor Bot"), "Kaipor Bot — Hosted: Old team (old.example)");
+  assert.equal(env.workspaceWindowTitle(env.withActive(state, "local"), null, null, undefined, "Kaipor Bot"), "Kaipor Bot");
 });
 
 test("a version 1 file parses as all-remote with kind stamped and activeId preserved, and serializes back as version 2", () => {

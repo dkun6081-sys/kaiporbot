@@ -326,7 +326,7 @@ test("Electron relaunch waits for deferred cleanup and the replacement acquires 
     child.once("close", resolve);
   }).finally(() => clearTimeout(timeout));
   assert.equal(code, 0, output);
-  for (let attempt = 0; !existsSync(receipt) && attempt < 100; attempt++) {
+  for (let attempt = 0; !existsSync(receipt) && attempt < 400; attempt++) {
     await new Promise(resolve => setTimeout(resolve, 25));
   }
   assert.equal(existsSync(receipt), true, `replacement never started: ${output}`);

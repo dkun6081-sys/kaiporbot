@@ -8,6 +8,7 @@ import {
   serializeThreadRefs,
   splitThreadRefsForDisplay,
   takeThreadLinkFromLocation,
+  threadLinkServer,
   threadRefUrl,
   threadWebRefUrl,
   threadTokenFromPaste,
@@ -142,14 +143,14 @@ describe("a thread named in the web app's address", () => {
 
   it("becomes the chat link it stands for and leaves the address with everything else", () => {
     const replaceState = at("?lang=fr&thread=t%201&bot=scout", "#top");
-    expect(takeThreadLinkFromLocation()).toBe("openmausbot://thread/t%201?bot=scout");
+    expect(takeThreadLinkFromLocation()).toBe("kaiporbot://thread/t%201?bot=scout");
     expect(replaceState).toHaveBeenCalledWith(null, "", "/?lang=fr#top");
     expect(parseThreadRefUrl("openmausbot://thread/t%201?bot=scout")).toEqual({ threadId: "t 1", botId: "scout" });
   });
 
   it("works without a bot, and does nothing when no thread is named", () => {
     at("?thread=t-1");
-    expect(takeThreadLinkFromLocation()).toBe("openmausbot://thread/t-1");
+    expect(takeThreadLinkFromLocation()).toBe("kaiporbot://thread/t-1");
     const untouched = at("?bot=scout");
     expect(takeThreadLinkFromLocation()).toBeNull();
     expect(untouched).not.toHaveBeenCalled();
@@ -164,7 +165,7 @@ describe("canonical thread links", () => {
 
   it("copies and parses one spelling, and rejects near-misses", () => {
     const link = threadRefUrl({ botId: "scout", threadId: uuid });
-    expect(link).toBe(`openmausbot://thread/${uuid}?bot=scout`);
+    expect(link).toBe(`kaiporbot://thread/${uuid}?bot=scout`);
     expect(parseThreadRefUrl(link)).toEqual({ threadId: uuid, botId: "scout" });
     expect(parseThreadRefUrl(`openmausbot://thread/${uuid}`)).toEqual({ threadId: uuid });
     for (const miss of [
@@ -175,6 +176,33 @@ describe("canonical thread links", () => {
       "https://thread/" + uuid,
     ]) {
       expect(parseThreadRefUrl(miss)).toBeNull();
+    }
+  });
+
+  it("names the server a chat lives on, and still opens that link here", () => {
+    expect(threadRefUrl({ botId: "scout", threadId: uuid }, "chat.example")).toBe(`kaiporbot://thread/${uuid}?bot=scout&server=chat.example`);
+    expect(threadRefUrl({ botId: "scout", threadId: uuid }, null)).toBe(`kaiporbot://thread/${uuid}?bot=scout`);
+    expect(parseThreadRefUrl(threadRefUrl({ botId: "scout", threadId: uuid }, "10.0.0.5:8810"))).toEqual({ threadId: uuid, botId: "scout" });
+    expect(parseThreadRefUrl(`openmausbot://thread/${uuid}?server=chat.example&bot=scout`)).toEqual({ threadId: uuid, botId: "scout" });
+    expect(parseThreadRefUrl(`openmausbot://thread/${uuid}?server=chat.example`)).toEqual({ threadId: uuid });
+    for (const miss of [
+      `openmausbot://thread/${uuid}?bot=scout&server=`,
+      `openmausbot://thread/${uuid}?bot=scout&server=a&server=b`,
+      `openmausbot://thread/${uuid}?bot=a&bot=b`,
+      `openmausbot://thread/${uuid}?bot=scout&server=%7F`,
+      `openmausbot://thread/${uuid}?bot=scout&server=chat%C2%85.example`,
+      `openmausbot://thread/${uuid}?bot=scout&server=${"a".repeat(254)}:8443`,
+    ]) {
+      expect(parseThreadRefUrl(miss)).toBeNull();
+    }
+    const longHost = `${"a".repeat(63)}.${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(61)}`;
+    expect(longHost).toHaveLength(253);
+    expect(parseThreadRefUrl(threadRefUrl({ botId: "scout", threadId: uuid }, `${longHost}:8443`))).toEqual({ threadId: uuid, botId: "scout" });
+    expect(threadLinkServer("https://chat.example/")).toBe("chat.example");
+    expect(threadLinkServer("https://chat.example:443/app")).toBe("chat.example");
+    expect(threadLinkServer("http://10.0.0.5:8810/")).toBe("10.0.0.5:8810");
+    for (const refused of ["ftp://chat.example/", "https://me:pw@chat.example/", "not an address"]) {
+      expect(threadLinkServer(refused)).toBeNull();
     }
   });
 
@@ -194,7 +222,7 @@ describe("canonical thread links", () => {
     const sent = `Already [Release notes](${link}) and [Gone](openmausbot://thread/dead?bot=ada)`;
     expect(serializeThreadRefs(sent + " plus #Nothing", threads)).toBe(sent + " plus #Nothing");
     const bracketed = [scout("b", "QA [PR] 245")];
-    expect(serializeThreadRefs("see #QA [PR] 245", bracketed)).toBe("see [QA \\[PR\\] 245](openmausbot://thread/b?bot=scout)");
+    expect(serializeThreadRefs("see #QA [PR] 245", bracketed)).toBe("see [QA \\[PR\\] 245](kaiporbot://thread/b?bot=scout)");
   });
 
   it("displays canonical links as title chips and dead links as raw text", () => {

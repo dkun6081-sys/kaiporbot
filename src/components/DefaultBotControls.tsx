@@ -1,8 +1,9 @@
 import { EyeOff, UserMinus } from "lucide-react";
 
 import { cn } from "@/lib/cn";
+import { productName } from "@/lib/brand";
 import { t } from "@/lib/i18n";
-import { DEFAULT_BOT_NAME, myDefaultBot, useViewerEmail } from "@/lib/default-bot";
+import { myDefaultBot, useViewerEmail } from "@/lib/default-bot";
 import { type Action, type Bot } from "@/state/store";
 import { Card, NavRow } from "./bot-panel/rows";
 import { SettingRow, Switch } from "./SettingsPrimitives";
@@ -60,11 +61,11 @@ export function DefaultBotSidebarRow({ simple = false }: { simple?: boolean }) {
   if (!bot) return null;
   const shown = !bot.sidebarHidden;
   return (
-    <SettingRow title={t("defaultBot.show.title", { name: bot.name || DEFAULT_BOT_NAME })} subtitle={t(simple ? "settings.simple.defaultBot" : "defaultBot.show.subtitle")}>
+    <SettingRow title={t("defaultBot.show.title", { name: bot.name || productName() })} subtitle={t(simple ? "settings.simple.defaultBot" : "defaultBot.show.subtitle")}>
       <Switch
         checked={shown}
         data-default-bot-shown=""
-        aria-label={t("defaultBot.show.title", { name: bot.name || DEFAULT_BOT_NAME })}
+        aria-label={t("defaultBot.show.title", { name: bot.name || productName() })}
         onClick={() => showDefaultBot(dispatch, bot, !shown)}
       />
     </SettingRow>

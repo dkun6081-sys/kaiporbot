@@ -18,7 +18,7 @@ OUT=${OUT:-$(mktemp -d)}
 mkdir -p "$OUT"
 DOMAIN=installer-e2e.internal
 DIR=/opt/openmausbot
-SETTINGS=(OMB_INSTALL_SKIP_DNS=1 OMB_INSTALL_HTTPS_WAIT_S=20 "OMB_INSTALL_SOURCE=file://$ROOT")
+BASE_SETTINGS=(OMB_INSTALL_SKIP_DNS=1 OMB_INSTALL_HTTPS_WAIT_S=20 "OMB_INSTALL_SOURCE=file://$ROOT")
 # The workflow's token, when it gives one, reaches the installer's lookup of the newest release (deploy/install.sh
 # newest_release), made only when this run names no version: api.github.com answers few reads without one from a runner's
 # shared address. sudo keeps it out of the command line.
@@ -27,12 +27,18 @@ if [ -n "${OMB_INSTALL_GITHUB_TOKEN:-}" ]; then AS_ROOT=(sudo --preserve-env=OMB
 # Without a version asked for: what a person's later run is, which must keep the version update.sh pinned.
 # Under umask 000, as a root shell may have it: what the installer makes must not take its modes from there.
 UMASK_000=(sh -c "umask 000; exec sh \"\$0\" \"\$@\"")
-PLAIN_INSTALL=("${AS_ROOT[@]}" env "${SETTINGS[@]}" "${UMASK_000[@]}" "$ROOT/deploy/install.sh")
-if [ -n "${OMB_INSTALL_IMAGE:-}" ]; then SETTINGS+=("OMB_INSTALL_IMAGE=$OMB_INSTALL_IMAGE"); fi
-INSTALL=("${AS_ROOT[@]}" env "${SETTINGS[@]}" "${UMASK_000[@]}" "$ROOT/deploy/install.sh")
 box_check() { (cd "$DIR" && sudo docker compose exec -T omb node dist-server/bot-box/box-check.js --public=none "$@"); }
 OLD_IMAGE=${OLD_IMAGE:-ghcr.io/milind-soni/openmausbot:v0.1.182}
 OS_VERSION=$(sed -n 's/^VERSION_ID="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/os-release)
+BIND_SETTINGS=()
+if command -v ss >/dev/null 2>&1 && sudo ss -Hltnp 'sport = :443' 2>/dev/null | grep -Fq 'outbound-proxy'; then
+  BIND_SETTINGS=(OMB_INSTALL_BIND_ADDRESS=127.0.0.1)
+  echo "The runner's outbound proxy uses port 443; the installer E2E will publish Caddy only on 127.0.0.1 without stopping the proxy."
+fi
+SETTINGS=("${BASE_SETTINGS[@]}" "${BIND_SETTINGS[@]}")
+PLAIN_INSTALL=("${AS_ROOT[@]}" env "${SETTINGS[@]}" "${UMASK_000[@]}" "$ROOT/deploy/install.sh")
+if [ -n "${OMB_INSTALL_IMAGE:-}" ]; then SETTINGS+=("OMB_INSTALL_IMAGE=$OMB_INSTALL_IMAGE"); fi
+INSTALL=("${AS_ROOT[@]}" env "${SETTINGS[@]}" "${UMASK_000[@]}" "$ROOT/deploy/install.sh")
 # The botSandbox field of /api/config, as an admin's session reads it (Settings shows it).
 sandbox_status() {
   local code token
@@ -127,13 +133,17 @@ containers_before=$(sudo docker ps -aq | sort)
 # a shared runner's reads there run out, token or not, and failed this step with a second FIX line. The lookup itself is
 # covered by scripts/server-installer.test.ts; without OMB_INSTALL_IMAGE this step still makes it, as a person's run does.
 CHECK=("${AS_ROOT[@]}")
-if [ -n "${OMB_INSTALL_IMAGE:-}" ]; then CHECK+=(env "OMB_INSTALL_IMAGE=$OMB_INSTALL_IMAGE"); fi
+CHECK+=(env)
+if [ -n "${OMB_INSTALL_IMAGE:-}" ]; then CHECK+=("OMB_INSTALL_IMAGE=$OMB_INSTALL_IMAGE"); fi
+CHECK+=("${BIND_SETTINGS[@]}")
 "${CHECK[@]}" sh "$ROOT/deploy/install.sh" --check --domain "$DOMAIN" >"$OUT/check.txt" 2>&1 || status=$?
 cat "$OUT/check.txt"
 [ "$status" = 1 ] || fail "--check exited $status, not 1"
 [ "$(grep -c '^  FIX   ' "$OUT/check.txt")" = 1 ] || fail "--check found more than the DNS record to fix"
 contains "$OUT/check.txt" "  FIX   $DOMAIN does not resolve yet." "--check did not name the DNS record"
-for line in "operating system: Ubuntu $OS_VERSION" "processor: x86-64" "processor cores:" "memory:" "Docker:" "free disk:" "ports 80 and 443: free" "outbound:" "user namespaces: on" "bots' sandbox: AppArmor is on" "clock: right" "version:"; do
+expected_ports="ports 80 and 443: free"
+if [ "${BIND_SETTINGS[0]:-}" = OMB_INSTALL_BIND_ADDRESS=127.0.0.1 ]; then expected_ports="ports 80 and 443: free at 127.0.0.1"; fi
+for line in "operating system: Ubuntu $OS_VERSION" "processor: x86-64" "processor cores:" "memory:" "Docker:" "free disk:" "$expected_ports" "outbound:" "user namespaces: on" "bots' sandbox: AppArmor is on" "clock: right" "version:"; do
   contains "$OUT/check.txt" "  ok    $line" "--check did not pass: $line"
 done
 if [ -n "${OMB_INSTALL_IMAGE:-}" ]; then contains "$OUT/check.txt" "  ok    version: $OMB_INSTALL_IMAGE, as asked" "--check did not take the version asked for"; fi
@@ -146,6 +156,12 @@ contains "$OUT/check-ready.txt" "This server is ready for MausBot. Nothing was c
 
 step "install: the server is healthy behind Caddy, on a pinned release, with its data in one folder"
 install_until_https "$OUT/install.txt"
+if [ "${BIND_SETTINGS[0]:-}" = OMB_INSTALL_BIND_ADDRESS=127.0.0.1 ]; then
+  caddy_container=$(cd "$DIR" && sudo docker compose ps -q caddy)
+  [ -n "$caddy_container" ] || fail "Caddy has no running container after the loopback-only install"
+  bindings=$(sudo docker inspect --format '{{json .HostConfig.PortBindings}}' "$caddy_container")
+  jq -e '."80/tcp"[0].HostIp == "127.0.0.1" and ."443/tcp"[0].HostIp == "127.0.0.1"' <<<"$bindings" >/dev/null || fail "Caddy is not published only on 127.0.0.1: $bindings"
+fi
 image=$(sudo sed -n 's/^OMB_IMAGE=//p' "$DIR/.env")
 case "$image" in
   ghcr.io/milind-soni/openmausbot:stable | ghcr.io/milind-soni/openmausbot:v[0-9]*) ;;

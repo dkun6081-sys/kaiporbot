@@ -168,6 +168,20 @@ it("on the window's own rail the new place's shell covers the page at once and s
   await act(async () => { main.resolve(undefined); await main.promise; });
 });
 
+it("a place whose server installs a restored backup says so on its shell, its tile and its label; a second click waits for the same start", async () => {
+  await mount(createElement(PlacesRail, { chrome: true }));
+  Object.assign(window, { ogb: { workspaces, cloudAdd, rail: { expand: vi.fn(async () => {}) } } });
+  const main = openWaits();
+  await click(tile("a"));
+  await act(async () => { rail = { ...rail, places: rail.places.map((entry) => (entry.id === "a" ? { ...entry, restoring: true } : entry)) }; await refreshPlaces(); });
+  expect(host.querySelector("[data-rail-veil]")?.textContent).toContain("Restoring your backup…");
+  expect(tile("a")?.getAttribute("title")).toBe("Restoring your backup…");
+  await click(tile("a"));
+  expect(workspaces.open.mock.calls, "the click under way is the one that waits").toEqual([["a"]]);
+  await act(async () => { main.resolve(undefined); await main.promise; });
+  expect(placeLabel(place("local", "This computer", { kind: "computer", restoring: true }))).toBe("Restoring your backup…");
+});
+
 it("a rail drawn on a page draws no shell of its own: its page is the one going away", async () => {
   await mount(createElement(PlacesRail));
   const main = openWaits();
@@ -292,7 +306,7 @@ it("Connect to another computer says how another computer's desktop app is opene
   await click(host.querySelector("[data-rail-add]"));
   await click(document.querySelector('[data-place-add-choice="server"]'));
   const form = document.querySelector('[data-place-add="own-server"]')!;
-  expect(form.querySelector("[data-connect-other-computer]")?.textContent).toBe("For another computer running the MausBot app: on that computer, open Settings → Devices → Add a device and choose Computer, then paste the link it makes here.");
+  expect(form.querySelector("[data-connect-other-computer]")?.textContent).toBe("For another computer running the Kaipor Bot app: on that computer, open Settings → Devices → Add a device and choose Computer, then paste the link it makes here.");
   await type(form.querySelector("[data-own-server-link]"), "192.168.1.30:8799");
   await settle();
   const line = form.querySelector("[data-connect-problem]")?.textContent ?? "";

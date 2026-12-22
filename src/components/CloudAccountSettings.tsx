@@ -1,3 +1,4 @@
+import { cloudEntry } from "@/lib/cloud-entry";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { CloudAccountState, CloudPlanBridge, CloudPlanSnapshot } from "../../electron/cloud-account.mjs";
 import type { CloudCredit, CloudMachine, CloudTrial } from "../../electron/cloud-home.mjs";
@@ -164,7 +165,7 @@ export function CloudPlanOnCloud({ bridge, usage = null, upgrade, extra }: { bri
 }
 
 /** Security: the public native snapshot carries no credential and cannot activate a plan. */
-/** `onSignIn`: the sheet's email-code sign-in (the browser approval stays for openmausbot://cloud and Sign in again). */
+/** `onSignIn`: the sheet's email-code sign-in (the browser approval stays for kaiporbot://cloud and Sign in again). */
 /** On a Team Cloud: its people, seats and roles live on the team's People page on MausBot Cloud, where the person signs in
  * with their own email. Its admins invite; only its Owner, who pays, adds seats; anyone else is told to ask an admin. */
 export function TeamPeopleCard({ team, admin, owner = false }: { team: { id: string; name: string; cloudPage?: string }; admin: boolean; owner?: boolean }) {
@@ -321,7 +322,7 @@ export function CloudAccountSettings({ linkRequest = 0, cloudHome = false, teamH
 
   const cancelled = account?.status === "connected" && account.renewal?.cancelled === true;
   const primary = resetSaved ? resetButton() : signedOut || (view.kind === "free" && buyOfferAllowed(view))
-    ? onAddCloud && buyOfferAllowed(view) && <button type="button" disabled={busy} className="ui-button ui-button-primary" data-plan-add="" onClick={onAddCloud}>{startLabel}</button>
+    ? onAddCloud && buyOfferAllowed(view) && <button type="button" disabled={busy} className="ui-button ui-button-primary" ref={cloudEntry.settings} data-plan-add="" onClick={onAddCloud}>{startLabel}</button>
     : view.kind === "reauth"
       ? <button type="button" disabled={busy} className="ui-button ui-button-primary" onClick={() => void perform(() => bridge.signInAgain())}>{t("cloudAccount.signInAgain")}</button>
       : cancelled && renewal ? <KeepPlanButton actions={renewal} onChanged={() => void perform(() => bridge.state())} />

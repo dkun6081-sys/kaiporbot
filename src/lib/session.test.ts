@@ -4,13 +4,28 @@ import { setLocale } from "@/lib/i18n";
 import itPack from "@/locales/it.json";
 import { BROWSER_SIGN_IN } from "../../server/request-auth.ts";
 import {
-  BROWSER_SIGN_IN_FAILED, cloudOwnerOf, defaultDeviceLabel, isConnected, isOwnerOrAdmin, previewBrowserSignIn, profileForSession, readSessionState, reasonWorthShowing, SERVICE_TRUST_REASON, signInWithBrowserGrant,
+  BROWSER_SIGN_IN_FAILED, cloudOwnerOf, defaultDeviceLabel, isConnected, isOwnerOrAdmin, newAttemptId, previewBrowserSignIn, profileForSession, readSessionState, reasonWorthShowing, SERVICE_TRUST_REASON, signInWithBrowserGrant,
   takeBrowserSignInFromLocation, takeInvitedEmailFromLocation, takePairingCodeFromLocation,
   type SessionState,
 } from "./session";
 
 afterEach(() => {
   setLocale("en");
+});
+
+describe("pairing attempt ids", () => {
+  it("uses getRandomValues where randomUUID is unavailable (plain-http IP origins), never Math.random", () => {
+    vi.stubGlobal("crypto", {
+      getRandomValues: (arr: Uint8Array) => { arr.fill(7); return arr; },
+    });
+    try {
+      const id = newAttemptId();
+      expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+      expect(id.startsWith("07070707-0707-4707-8707-070707070707")).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe("what the pair page says about why it was shown", () => {
@@ -238,12 +253,12 @@ describe("an SSH tunnel to a server that treats local requests as a service", ()
 });
 
 describe("the name a new device gets on the pair page", () => {
-  const WINDOWS_APP = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) MausBot/0.1.187 Chrome/148.0.7778.97 Electron/43.8.13 Safari/537.36";
-  const MAC_APP = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) MausBot/0.1.187 Chrome/148.0.7778.97 Electron/43.8.13 Safari/537.36";
+  const WINDOWS_APP = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Kaipor Bot/0.1.187 Chrome/148.0.7778.97 Electron/43.8.13 Safari/537.36";
+  const MAC_APP = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Kaipor Bot/0.1.187 Chrome/148.0.7778.97 Electron/43.8.13 Safari/537.36";
 
   it("names the desktop app after the app, not the Chrome inside it", () => {
-    expect(defaultDeviceLabel(WINDOWS_APP, true)).toBe("MausBot on Windows");
-    expect(defaultDeviceLabel(MAC_APP, true)).toBe("MausBot on Mac");
+    expect(defaultDeviceLabel(WINDOWS_APP, true)).toBe("Kaipor Bot on Windows");
+    expect(defaultDeviceLabel(MAC_APP, true)).toBe("Kaipor Bot on Mac");
   });
 
   it("still names a browser after the browser", () => {
@@ -254,7 +269,7 @@ describe("the name a new device gets on the pair page", () => {
   it("knows it is in the desktop app from the app's own window bridge", () => {
     vi.stubGlobal("window", { ogb: { workspaces: {} } });
     try {
-      expect(defaultDeviceLabel(WINDOWS_APP)).toBe("MausBot on Windows");
+      expect(defaultDeviceLabel(WINDOWS_APP)).toBe("Kaipor Bot on Windows");
     } finally {
       vi.unstubAllGlobals();
     }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { ArrowDown, ArrowUp, CheckCheck, LayoutTemplate, Loader2, MessagesSquare, Pause, Play, SlidersHorizontal, TextCursorInput, Trash2, UserPlus, Users } from "lucide-react";
 import { isPausedHere, setPaused } from "@/lib/bot-pause";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
@@ -9,6 +9,27 @@ import { api } from "@/state/store";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { MENU_ITEM, MENU_ITEM_SEPARATOR } from "./menu-recipe";
 import { DepartmentColorMenu } from "./SidebarTeamColor";
+
+type TeamMenuPosition = { name: string; x: number; y: number };
+
+export function useSidebarTeamMenuPosition(position: TeamMenuPosition | null, setPosition: Dispatch<SetStateAction<TeamMenuPosition | null>>) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!position) return;
+    const place = () => {
+      const menu = ref.current;
+      if (!menu) return;
+      const bounds = menu.getBoundingClientRect();
+      const x = Math.max(8, Math.min(position.x, window.innerWidth - bounds.width - 8));
+      const y = Math.max(8, Math.min(position.y, window.innerHeight - bounds.height - 8));
+      if (x !== position.x || y !== position.y) setPosition(current => current?.name === position.name ? { ...current, x, y } : current);
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [position, setPosition]);
+  return ref;
+}
 
 function Label({ children }: { children: string }) {
   return <span className="min-w-0 truncate">{children}</span>;

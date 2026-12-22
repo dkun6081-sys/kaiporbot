@@ -69,8 +69,10 @@ function profiles(): Record<string, Profile> {
   all["skills+shared+voice+x+team+images+hosting"] = { env: { ...all["skills+shared+voice+x+team+images"]!.env, OMB_APP_HOSTING: "1" } };
   all["default+hosting"] = { env: { ...all.default!.env, OMB_APP_HOSTING: "1" } };
   // generate_video is mounted only while a video key is saved; the fullest profile carries it.
-  all["skills+shared+voice+x+team+images+hosting+video"] = { env: { ...all["skills+shared+voice+x+team+images+hosting"]!.env, OMB_VIDEO_GENERATION: "1" } };
+  all["skills+shared+voice+x+team+images+hosting+video"] = { env: { ...all["skills+shared+voice+x+team+images+hosting"]!.env, OMB_VIDEO_GENERATION: "1", OMB_HINDSIGHT: "1" } };
   all["default+video"] = { env: { ...all.default!.env, OMB_VIDEO_GENERATION: "1" } };
+  // The three Hindsight tools are mounted only in a one-to-one chat whose bot has Hindsight memory here.
+  all["default+hindsight"] = { env: { ...all.default!.env, OMB_HINDSIGHT: "1" } };
   // Every Team Cloud bot has the three board tools, in a chat and in a room. The Team profiles without them, the fullest
   // one among them, still pin the rest of the list but no longer ship as they are: see the Gemini check below.
   all["skills+shared+voice+x+team+board"] = { env: { ...all["skills+shared+voice+x+team"]!.env, OMB_TEAM_BOARD: "1" } };
@@ -101,42 +103,43 @@ const FULL = "skills+shared+voice+x+team+images+hosting+video";
 
 /** Bytes when the budget was last set; a profile may move at most 2% either way (lower it to lock in a win). */
 const BUDGET_BASELINE: Record<string, number> = {
-  "default": 65806,
-  "voice": 66705,
-  "shared": 68071,
-  "shared+voice": 68970,
-  "skills": 69560,
-  "skills+voice": 70268,
-  "skills+shared": 71825,
-  "skills+shared+voice": 72533,
-  "non-chief": 56943,
-  "voice+non-chief": 58171,
-  "shared+non-chief": 59244,
-  "shared+voice+non-chief": 60436,
-  "skills+non-chief": 61182,
-  "skills+voice+non-chief": 61866,
-  "skills+shared+non-chief": 63776,
-  "skills+shared+voice+non-chief": 64131,
-  "skills+shared+voice+cloud-home": 72289,
-  "skills+shared+voice+non-chief+cloud-home": 63887,
-  "default+legacy-switches": 65806,
-  "default+mausbot": 66457,
-  "skills+shared+voice+mausbot": 73184,
-  "skills+shared+voice+x": 76372,
-  "skills+shared+voice+x+team": 76372,
-  "default+no-computer-pick": 64594,
-  "default+room": 60956,
-  "non-chief+room": 52422,
-  "skills+shared+voice+x+team+images": 79754,
-  "default+images": 67795,
-  "skills+shared+voice+x+team+images+hosting": 81678,
-  "default+hosting": 67730,
-  "default+tools-off": 59714,
-  "skills+shared+voice+x+team+board": 79525,
-  "default+room+board": 63045,
-  "skills+teammates-off": 69172,
-  "skills+shared+voice+x+team+images+hosting+video": 82293,
-  "default+video": 67402,
+  "default": 66041,
+  "voice": 68484,
+  "shared": 68306,
+  "shared+voice": 70749,
+  "skills": 71915,
+  "skills+voice": 73143,
+  "skills+shared": 74180,
+  "skills+shared+voice": 75408,
+  "non-chief": 58722,
+  "voice+non-chief": 59950,
+  "shared+non-chief": 60987,
+  "shared+voice+non-chief": 62215,
+  "skills+non-chief": 62961,
+  "skills+voice+non-chief": 64189,
+  "skills+shared+non-chief": 65299,
+  "skills+shared+voice+non-chief": 66454,
+  "skills+shared+voice+cloud-home": 75164,
+  "skills+shared+voice+non-chief+cloud-home": 66210,
+  "default+legacy-switches": 66041,
+  "default+mausbot": 66692,
+  "skills+shared+voice+mausbot": 76059,
+  "skills+shared+voice+x": 79247,
+  "skills+shared+voice+x+team": 79247,
+  "default+no-computer-pick": 64829,
+  "default+room": 62413,
+  "non-chief+room": 53879,
+  "skills+shared+voice+x+team+images": 81638,
+  "default+images": 69574,
+  "skills+shared+voice+x+team+images+hosting": 81945,
+  "default+hosting": 67965,
+  "default+tools-off": 62352,
+  "skills+shared+voice+x+team+board": 81409,
+  "default+room+board": 64502,
+  "skills+teammates-off": 71495,
+  "skills+shared+voice+x+team+images+hosting+video": 86258,
+  "default+hindsight": 68100,
+  "default+video": 69181,
 };
 
 const RPC_PREFIX = '{"jsonrpc":"2.0","id":1,"result":';
@@ -218,14 +221,14 @@ describe("agents proxy tools/list golden", () => {
     expect(wire).toBe(JSON.stringify(golden));
   });
 
-  it("offers the three wait tools right after the trigger tools in every chat, with or without a wait, and none in a room", () => {
+  it("offers the wait and event tools right after the trigger tools in every chat, with or without a wait, and none in a room", () => {
     for (const [name, wire] of Object.entries(wires)) {
       const names = toolsOf(wire).map((tool) => tool.name);
       const at = names.indexOf("delete_trigger");
       expect(at, name).toBeGreaterThan(-1);
-      const waits = PROFILES[name]!.env.OMB_ROOM === "1" ? [] : ["wait_until", "list_waits", "cancel_wait"];
+      const waits = PROFILES[name]!.env.OMB_ROOM === "1" ? [] : ["wait_until", "list_waits", "cancel_wait", "automation_event"];
       expect(names.slice(at + 1, at + 1 + waits.length), name).toEqual(waits);
-      expect(names.filter((tool) => /wait/.test(tool) && tool !== "assignment_status"), name).toEqual(waits);
+      expect(names.filter((tool) => (/wait/.test(tool) || tool === "automation_event") && tool !== "assignment_status"), name).toEqual(waits);
     }
   });
 
@@ -308,8 +311,8 @@ describe("agents proxy tools/list golden", () => {
     }
   });
 
-  it("fits a Team Cloud's real fullest list, the board tools included, under Gemini's list budget with every name kept", async () => {
-    const tools = toolsOf(await toolsListWire(PROXY_SOURCE, { ...PROFILES[FULL]!.env, OMB_TEAM_BOARD: "1" })) as Array<Tool & { inputSchema?: unknown }>;
+  it("fits a Team Cloud's real fullest list (no Hindsight tools: a Team Cloud has none), the board tools included, under Gemini's list budget with every name kept", async () => {
+    const tools = toolsOf(await toolsListWire(PROXY_SOURCE, { ...PROFILES[FULL]!.env, OMB_TEAM_BOARD: "1", OMB_HINDSIGHT: "0" })) as Array<Tool & { inputSchema?: unknown }>;
     for (const tool of BOARD_TOOLS) expect(tools.map((one) => one.name)).toContain(tool);
     const gemini = toolSchemaProfile("gemini")!;
     const fitted = fitToolListForBudget(tools, gemini);
@@ -330,6 +333,16 @@ describe("agents proxy tools/list golden", () => {
     expect(names(wires["default+video"]!).filter((tool) => tool !== "generate_video")).toEqual(names(wires.default!));
     for (const [name, profile] of Object.entries(PROFILES)) {
       expect(names(wires[name]!).includes("generate_video"), name).toBe(profile.env.OMB_VIDEO_GENERATION === "1");
+    }
+  });
+
+  it("mounts the Hindsight tools only where the bot has Hindsight memory, and adds nothing else", () => {
+    const names = (wire: string) => toolsOf(wire).map((tool) => tool.name);
+    const HINDSIGHT = ["hindsight_recall", "hindsight_reflect", "hindsight_retain"];
+    expect(names(wires["default+hindsight"]!).filter((tool) => !HINDSIGHT.includes(tool))).toEqual(names(wires.default!));
+    expect(names(wires["default+hindsight"]!)).toEqual(expect.arrayContaining(HINDSIGHT));
+    for (const [name, profile] of Object.entries(PROFILES)) {
+      expect(names(wires[name]!).includes("hindsight_recall"), name).toBe(profile.env.OMB_HINDSIGHT === "1");
     }
   });
 
@@ -424,7 +437,7 @@ describe("agents proxy tools/list golden", () => {
     const names = (name: string) => toolsOf(wires[name]!).map((tool) => tool.name);
     expect(names("default+no-computer-pick")).toEqual(names("default").filter((tool) => tool !== "select_computer"));
     for (const name of ["default", "non-chief"]) {
-      const expected = names(name).filter((tool) => !["select_computer", "wait_until", "list_waits", "cancel_wait", "check_back", "burst", "rename_thread", "set_main_thread", "chat_folders"].includes(tool))
+      const expected = names(name).filter((tool) => !["select_computer", "wait_until", "list_waits", "cancel_wait", "automation_event", "check_back", "swarm", "set_main_thread", "chat_folders"].includes(tool))
         .flatMap((tool) => tool === "react" ? [tool, ...ROOM_ONLY_TOOLS] : [tool]);
       expect(names(`${name}+room`), name).toEqual(expected);
     }

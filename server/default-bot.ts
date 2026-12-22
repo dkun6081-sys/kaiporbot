@@ -6,7 +6,12 @@ import { DEFAULT_BOT_COLOR, DEFAULT_BOT_NAME, defaultBotPerson } from "../shared
 import { takeImportName } from "../shared/import-name.ts";
 import type { BotRecord, Message, Store } from "./store.ts";
 
-export type DefaultBotStore = Pick<Store, "bots" | "bot" | "createBot" | "patchBot" | "appendMessage" | "messagesFor" | "createTask" | "setChiefOfStaff">;
+export type DefaultBotStore = Pick<Store, "bots" | "botsUnreadable" | "bot" | "createBot" | "patchBot" | "appendMessage" | "messagesFor" | "createTask" | "setChiefOfStaff">;
+
+export function applicationDefaultBotName(env: NodeJS.ProcessEnv = process.env): string {
+  const name = env.OMB_DEFAULT_BOT_NAME?.trim();
+  return name || DEFAULT_BOT_NAME;
+}
 
 /** Where each place (key "") and Team Cloud member (their email) is recorded as having had its MausBot, so one that is
  * gone is never made twice. */
@@ -25,7 +30,7 @@ export function defaultBotRefusal(name: string): string {
  * allowed on a default bot; any other `defaultBot` value is refused — the flag is set at creation, never by PATCH. */
 export function defaultBotPatchRefusal(bot: BotRecord | null, body: Record<string, unknown>): string | null {
   for (const key of ["sidebarHidden", "welcomed"]) if (body[key] !== undefined && typeof body[key] !== "boolean") return `${key} must be true or false`;
-  if ((body.sidebarHidden !== undefined || body.welcomed !== undefined) && !bot?.defaultBot) return "Only MausBot is hidden this way; archive or delete other bots.";
+  if ((body.sidebarHidden !== undefined || body.welcomed !== undefined) && !bot?.defaultBot) return `Only ${applicationDefaultBotName()} is hidden this way; archive or delete other bots.`;
   if (body.defaultBot !== undefined && body.defaultBot !== null) return "defaultBot can only be cleared (null), never set by a patch";
   return body.hidden === true && bot?.defaultBot ? defaultBotRefusal(bot.name) : null;
 }
@@ -80,7 +85,7 @@ export function forgetDefaultBot(dataDir: string, person: string): void {
 export function seededMausBot(bots: readonly BotRecord[]): BotRecord | undefined {
   const oldest = bots.reduce<BotRecord | undefined>((first, bot) => !first || bot.createdAt < first.createdAt ? bot : first, undefined);
   if (!oldest || oldest.hidden || oldest.movedTo || oldest.section?.trim() || oldest.installedPackage) return undefined;
-  return oldest.name === DEFAULT_BOT_NAME || oldest.color === STARTER_COLOR ? oldest : undefined;
+  return oldest.name === DEFAULT_BOT_NAME || oldest.name === applicationDefaultBotName() || oldest.color === STARTER_COLOR ? oldest : undefined;
 }
 
 /** Puts the intro where its person sees it next: in its open conversation while nobody has written there, else at the
@@ -99,7 +104,7 @@ export function createDefaultBot(store: DefaultBotStore, options: { person?: str
   const person = options.person?.trim().toLowerCase() ?? "";
   const taken = new Set(person ? [] : store.bots.map((bot) => bot.name.trim().toLowerCase()));
   const created = store.createBot({
-    name: takeImportName(DEFAULT_BOT_NAME, taken),
+    name: takeImportName(applicationDefaultBotName(), taken),
     color: DEFAULT_BOT_COLOR,
     ...(person ? { visibility: { people: [person] } } : {}),
   }, { seedMessages: false, beforeShown: (made) => options.opened?.({ ...made, defaultBot: person ? { person } : {} }) });
@@ -115,20 +120,31 @@ export function createDefaultBot(store: DefaultBotStore, options: { person?: str
  * Chief keeps it. */
 /** `opened`: a new one, before anyone is told of it, so its person's main chat is theirs from its first frame. */
 export function ensureDefaultBot(store: DefaultBotStore, options: { dataDir: string; person?: string; team?: string | null; opened?: (bot: BotRecord) => void }): BotRecord | null {
+  if (store.botsUnreadable) return null; // an unreadable roster is not an empty one: no MausBot is made over it
   const person = options.person?.trim().toLowerCase() ?? "";
   const marked = store.bots.filter((bot) => bot.defaultBot && defaultBotPerson(bot) === person)
     .sort((a, b) => a.createdAt - b.createdAt);
   for (const extra of marked.slice(1)) store.patchBot(extra.id, { defaultBot: undefined, sidebarHidden: undefined });
   if (marked[0]) {
-    remember(options.dataDir, person, marked[0].id);
-    return marked[0];
+    const name = applicationDefaultBotName();
+    const current = marked[0];
+    const adopted = current.name === DEFAULT_BOT_NAME && current.name !== name
+      ? store.patchBot(current.id, { name }) ?? current
+      : current;
+    remember(options.dataDir, person, adopted.id);
+    return adopted;
   }
   if (Object.hasOwn(ledger(options.dataDir), person)) return null;
   const adoptable = person ? undefined : seededMausBot(store.bots);
   const chief = !person && !store.bots.some((bot) => bot.chiefOfStaff && !bot.hidden) ? (id: string) => store.setChiefOfStaff(id) : undefined;
   let bot: BotRecord;
   if (adoptable) {
-    bot = store.patchBot(adoptable.id, { defaultBot: {}, ...(adoptable.color === STARTER_COLOR ? { color: DEFAULT_BOT_COLOR } : {}) }) ?? adoptable;
+    const name = applicationDefaultBotName();
+    bot = store.patchBot(adoptable.id, {
+      defaultBot: {},
+      ...(adoptable.name === DEFAULT_BOT_NAME && adoptable.name !== name ? { name } : {}),
+      ...(adoptable.color === STARTER_COLOR ? { color: DEFAULT_BOT_COLOR } : {}),
+    }) ?? adoptable;
     chief?.(bot.id);
     introduce(store, bot, options.team);
   } else {
@@ -152,21 +168,37 @@ export function keptDefaultBot(store: Pick<Store, "bots" | "messagesFor">, arriv
 /** A move brought this place's MausBot from another computer. When nobody used the MausBot this place had, the arriving
  * one becomes the one MausBot here, and the one this place had becomes an ordinary bot (retireUnusedStarter archives it).
  * When this place's own MausBot was used, it stays the MausBot, and the arriving one becomes an ordinary bot that can be
- * deleted, named for the computer it came from so the two are told apart. */
-export function takeArrivingDefaultBot(store: Pick<Store, "bots" | "patchBot" | "messagesFor">, id: string, computer?: string): void {
+ * deleted, named for the computer it came from so the two are told apart. `stays`: a copy that does not make the arriving
+ * one this place's Chief leaves this place's MausBot what it is, used or not. */
+export function takeArrivingDefaultBot(store: Pick<Store, "bots" | "patchBot" | "messagesFor">, id: string, computer?: string, stays = false): void {
   const arriving = store.bots.find((bot) => bot.id === id);
   if (!arriving) return;
-  const kept = keptDefaultBot(store, id);
+  const kept = keptDefaultBot(store, id) ?? (stays ? store.bots.find((bot) => bot.id !== id && bot.defaultBot && !defaultBotPerson(bot) && !bot.hidden) : undefined);
   if (kept) {
     const from = computer?.trim() || "another computer";
-    const plain = [DEFAULT_BOT_NAME, kept.name].map((name) => name.trim().toLowerCase()).includes(arriving.name.trim().toLowerCase());
-    store.patchBot(id, { defaultBot: undefined, sidebarHidden: undefined, ...(plain ? { name: `${DEFAULT_BOT_NAME} (from ${from})` } : {}) });
+    const plain = [applicationDefaultBotName(), DEFAULT_BOT_NAME, kept.name].map((name) => name.trim().toLowerCase()).includes(arriving.name.trim().toLowerCase());
+    store.patchBot(id, { defaultBot: undefined, sidebarHidden: undefined, ...(plain ? { name: `${applicationDefaultBotName()} (from ${from})` } : {}) });
     return;
   }
   for (const bot of store.bots) {
     if (bot.id !== id && bot.defaultBot && !defaultBotPerson(bot)) store.patchBot(bot.id, { defaultBot: undefined, sidebarHidden: undefined });
   }
   if (!arriving.defaultBot || defaultBotPerson(arriving)) store.patchBot(id, { defaultBot: {} });
+}
+
+/** The bot this place made for itself (by id, from the ledger), while it is this place's only Chief, still shown, still
+ * under the name it was made with, and nobody has used it: the one Chief a copy may take the role from, and only where
+ * nothing else was done here either (server/cloud-send-kinds.ts placeUntouched). */
+export function unusedStarterChief(store: Pick<Store, "bot" | "bots" | "messagesFor">, dataDir: string): BotRecord | undefined {
+  const own = ledger(dataDir)[""];
+  const seed = own ? store.bot(own) : null;
+  if (!seed || !seed.chiefOfStaff || seed.hidden || seed.name !== DEFAULT_BOT_NAME || usedBot(store, seed)) return undefined;
+  return store.bots.some((bot) => bot.id !== seed.id && bot.chiefOfStaff) ? undefined : seed;
+}
+
+/** Someone wrote to this bot, in its chat or in one of its other conversations. */
+export function spokenTo(store: Pick<Store, "messagesFor">, bot: BotRecord): boolean {
+  return [bot.threadId, ...(bot.tasks ?? []).map((task) => task.threadId)].some((threadId) => store.messagesFor(threadId).some((message) => message.role === "user"));
 }
 
 /** After a bot arrives by a move: the MausBot this place made for itself (by id, from the ledger), once it is neither

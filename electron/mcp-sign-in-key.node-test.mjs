@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { MCP_SIGN_IN_KEY_CREDENTIAL, MCP_SIGN_IN_KEY_ENV, createMcpSignInKey } from "./mcp-sign-in-key.mjs";
+import { createSafeStorageEncryptionAvailability } from "./safe-storage-capability.mjs";
 
 const KEY = Buffer.alloc(32, 7).toString("base64");
 
@@ -48,15 +49,32 @@ test("an existing key is used as it is", async () => {
   assert.equal(saves(), 0);
 });
 
-test("from source, and where the system has no real encryption, there is no key: the server keeps its owner-only file", async () => {
-  for (const options of [
-    { packaged: false },
-    { safeStorage: fakeSafeStorage({ backend: "basic_text" }) },
-    { safeStorage: fakeSafeStorage({ available: false, platform: "darwin" }) },
+test("an existing key remains usable even when new encryption is unavailable", async () => {
+  const kept = Buffer.alloc(32, 9).toString("base64");
+  const { key, saves } = setUp({
+    credentials: { [MCP_SIGN_IN_KEY_CREDENTIAL]: kept },
+    safeStorage: fakeSafeStorage({ available: false, platform: "darwin" }),
+  });
+  await key.ensure();
+  assert.deepEqual(key.env(), { [MCP_SIGN_IN_KEY_ENV]: kept });
+  assert.equal(saves(), 0);
+});
+
+test("from source, the server keeps its owner-only sign-in file", async () => {
+  const { key, saves } = setUp({ packaged: false });
+  await key.ensure();
+  assert.deepEqual(key.env(), {});
+  assert.equal(saves(), 0);
+});
+
+test("a packaged app locks sign-ins when the system has no real encryption", async () => {
+  for (const safeStorage of [
+    fakeSafeStorage({ backend: "basic_text" }),
+    fakeSafeStorage({ available: false, platform: "darwin" }),
   ]) {
-    const { key, saves } = setUp(options);
+    const { key, saves } = setUp({ safeStorage });
     await key.ensure();
-    assert.deepEqual(key.env(), {});
+    assert.deepEqual(key.env(), { [MCP_SIGN_IN_KEY_ENV]: "" });
     assert.equal(saves(), 0);
   }
 });
@@ -72,4 +90,22 @@ test("a credential document that could not be read, or a key that could not be s
   assert.deepEqual(failed.key.env(), { [MCP_SIGN_IN_KEY_ENV]: "" });
   assert.equal(failed.logged.length, 1);
   assert.ok(!failed.logged[0].includes(KEY));
+});
+
+test("an async availability false positive locks MCP sign-ins instead of falling back to plain storage", async () => {
+  const safeStorage = {
+    available: createSafeStorageEncryptionAvailability({
+      isAvailable: async () => true,
+      encrypt: async () => { throw new Error("Keychain refused encryption"); },
+      decrypt: async () => { throw new Error("not reached"); },
+      newProbe: () => "probe",
+    }),
+  };
+  const locked = setUp({ safeStorage });
+
+  await locked.key.ensure();
+
+  assert.deepEqual(locked.key.env(), { [MCP_SIGN_IN_KEY_ENV]: "" });
+  assert.equal(locked.saves(), 0);
+  assert.match(locked.logged[0], /MCP sign-ins are locked/);
 });

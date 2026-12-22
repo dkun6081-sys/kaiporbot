@@ -243,7 +243,7 @@ describe("Image generation settings", () => {
     expect(options("Base provider model")).toEqual([["Recommended", "gpt-image-2"], ["More models", "minimax-h3-image"], ["", "\u0000other"]]);
     expect(view.querySelector('[data-media-connection="modelgo"]')?.textContent).toContain("Uses your ModelGo connection");
     await act(async () => { [...view.querySelectorAll("button")].find((item) => item.textContent === "Test")!.click(); });
-    expect(view.textContent).toContain("ModelGo has gpt-image-2, but not on an API MausBot can make images with (it needs ModelGo's OpenAI Images or Gemini API). Pick another model.");
+    expect(view.textContent).toContain("ModelGo has gpt-image-2, but not on an API Kaipor Bot can make images with (it needs ModelGo's OpenAI Images or Gemini API). Pick another model.");
 
     await act(async () => { root?.unmount(); });
     container.remove();
@@ -253,6 +253,14 @@ describe("Image generation settings", () => {
     expect(fixture.go).toHaveBeenCalledWith("ai", "ai-keys");
     await act(async () => { root!.render(createElement(KeyFocusProbe)); });
     expect(asked).toMatchObject({ row: "modelgo" });
+  });
+
+  it("does not offer OpenAI image models that OpenAI has shut down", async () => {
+    await mount({ configured: true, ready: true, primary: { provider: "openai", model: "gpt-image-2.6-flare", configured: true }, fallback: null });
+    const ids = options("Base provider model").map(([, id]) => id);
+    expect(ids).toEqual(expect.arrayContaining(["gpt-image-2.6-sunburst", "gpt-image-2.6-flare", "gpt-image-2"]));
+    expect(ids).not.toContain("gpt-image-1");
+    expect(ids).not.toContain("gpt-image-1-mini");
   });
 
   it("offers no Test before the provider is connected", async () => {

@@ -20,6 +20,9 @@ set -eu
 settings() {
   SYSROOT="${OMB_INSTALL_SYSROOT:-}"
   INSTALL_DIR="${OMB_INSTALL_DIR:-/opt/openmausbot}"
+  INSTALL_BIND_ADDRESS="${OMB_INSTALL_BIND_ADDRESS:-}"
+  INSTALL_BIND_ADDRESS_EXPLICIT=no
+  if [ "${OMB_INSTALL_BIND_ADDRESS+x}" = x ]; then INSTALL_BIND_ADDRESS_EXPLICIT=yes; fi
   IMAGE_REPO=milind-soni/openmausbot
   RELEASES_URL=https://api.github.com/repos/milind-soni/OpenMausBot/releases/latest
   ADMIN_URL="${MAUSBOT_ADMIN_URL:-https://cloud.openmausbot.com}"
@@ -87,6 +90,7 @@ usage() {
   say "  --install-docker   install Docker with Docker's official script when it is missing, without asking"
   say "  --dir PATH         where the install lives (default /opt/openmausbot)"
   say "  --no-sandbox       do not prepare this server for the bots' sandbox (only for a server you alone sign in to)"
+  say "  OMB_INSTALL_BIND_ADDRESS=127.0.0.1  publish ports 80 and 443 only on this address (default: all interfaces)"
   say "  <code>             the one-time code MausBot shows, to also connect this server to MausBot"
   say ""
   say "  A licence goes in as OMB_LICENSE_KEY after sudo: ... | sudo OMB_LICENSE_KEY=\"\$(cat licence.txt)\" sh -s -- --domain ..."
@@ -326,7 +330,19 @@ report_docker_missing() {
 }
 
 listener_on() { # port: the listening line, or nothing
-  ss -Hltnp "sport = :$1" 2>/dev/null | head -n 1
+  ss -Hltnp "sport = :$1" 2>/dev/null | awk -v port="$1" -v bind="$INSTALL_BIND_ADDRESS" '
+    {
+      endpoint = $4
+      suffix = ":" port
+      if (bind == "" && NR == 1) { print; exit }
+      if (length(endpoint) >= length(suffix) && substr(endpoint, length(endpoint) - length(suffix) + 1) == suffix) {
+        address = substr(endpoint, 1, length(endpoint) - length(suffix))
+        if (address == bind || address == "0.0.0.0" || address == "*" || address == "[::]" || address == "::") {
+          print
+          exit
+        }
+      }
+    }'
 }
 
 check_ports() {
@@ -344,15 +360,23 @@ check_ports() {
       continue
     fi
     owner=$(printf '%s' "$line" | sed -n 's/.*users:(("\([^"]*\)".*/\1/p')
+    bind_scope=""
+    [ -z "$INSTALL_BIND_ADDRESS" ] || bind_scope=" for $INSTALL_BIND_ADDRESS"
     if [ "$owner" = docker-proxy ]; then
-      fix "Port $port is already in use by another Docker container. Find it with: sudo docker ps  and stop it, then run this again."
+      fix "Port $port is already in use${bind_scope} by another Docker container. Find it with: sudo docker ps  and stop it, then run this again."
     else
-      fix "Port $port is already in use${owner:+ by $owner}. Stop what uses it${owner:+ (for example: sudo systemctl disable --now $owner)}, then run this again."
+      fix "Port $port is already in use${bind_scope}${owner:+ by $owner}. Stop what uses it${owner:+ (for example: sudo systemctl disable --now $owner)}, then run this again."
     fi
     busy=yes
   done
   if [ -n "$busy" ]; then return; fi
-  if [ -n "$own" ]; then ok "ports 80 and 443: held by this install"; else ok "ports 80 and 443: free"; fi
+  if [ -n "$own" ]; then
+    ok "ports 80 and 443: held by this install"
+  elif [ -n "$INSTALL_BIND_ADDRESS" ]; then
+    ok "ports 80 and 443: free at $INSTALL_BIND_ADDRESS"
+  else
+    ok "ports 80 and 443: free"
+  fi
 }
 
 public_address() {
@@ -719,6 +743,8 @@ services:
       OMB_PHONE_RELAY:
       # The licence, when .env sets it. A license.key in the data folder is read first, and again while the server runs.
       OMB_LICENSE_KEY:
+      # Raises the most bots one workspace holds from 100, up to 10000, when .env sets it.
+      OMB_MAX_WORKSPACE_BOTS:
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8799/api/health | grep -q openmausbot"]
       interval: 30s
@@ -753,6 +779,12 @@ volumes:
       device: tmpfs
       o: mode=1777,size=1m
 COMPOSE
+  if [ "$INSTALL_BIND_ADDRESS" = "127.0.0.1" ]; then
+    tmp_file=$(mktemp "$INSTALL_DIR/compose.yaml.XXXXXX")
+    sed 's#      - "80:80"#      - "127.0.0.1:80:80"#; s#      - "443:443"#      - "127.0.0.1:443:443"#' "$INSTALL_DIR/compose.yaml" >"$tmp_file"
+    chmod 644 "$tmp_file"
+    mv "$tmp_file" "$INSTALL_DIR/compose.yaml"
+  fi
 }
 
 write_caddyfile() {
@@ -765,6 +797,14 @@ write_caddyfile() {
 	# through unchanged: the receiver routes on /hooks/<id>.
 	handle /hooks/* {
 		reverse_proxy unix//run/openmausbot/hooks.sock
+	}
+
+	# The embedded platform's admin route provisions tenants: never from the
+	# internet. The server refuses it through any proxy too unless
+	# OMB_PLATFORM_ADMIN_ORIGIN names an admin origin this edge does not serve.
+	@platform_admin path_regexp ^/api/bots/[^/]+/bot-api/platform/?$
+	handle @platform_admin {
+		respond 404
 	}
 
 	handle {
@@ -808,6 +848,9 @@ ENV
   fi
   set_env DOMAIN "$DOMAIN"
   set_env OMB_IMAGE "$IMAGE"
+  if [ "$INSTALL_BIND_ADDRESS_EXPLICIT" = yes ]; then
+    if [ -n "$INSTALL_BIND_ADDRESS" ]; then set_env OMB_INSTALL_BIND_ADDRESS "$INSTALL_BIND_ADDRESS"; else unset_env OMB_INSTALL_BIND_ADDRESS; fi
+  fi
   if [ -n "$LICENSE_KEY" ]; then set_env OMB_LICENSE_KEY "$LICENSE_KEY"; fi
   if [ -n "$EMAIL" ]; then
     current=$(env_value OMB_SIGNIN_EMAILS)
@@ -1234,6 +1277,11 @@ main() {
   umask 022
   settings
   parse "$@"
+  if [ "$INSTALL_BIND_ADDRESS_EXPLICIT" != yes ]; then INSTALL_BIND_ADDRESS=$(env_value OMB_INSTALL_BIND_ADDRESS); fi
+  case "$INSTALL_BIND_ADDRESS" in
+    "" | 127.0.0.1) ;;
+    *) fail "OMB_INSTALL_BIND_ADDRESS only supports 127.0.0.1; leave it unset to publish on all interfaces." ;;
+  esac
   case "$MODE" in
     check) run_check ;;
     uninstall) run_uninstall ;;

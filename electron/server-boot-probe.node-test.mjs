@@ -392,9 +392,12 @@ test("main.mjs waits by the folder it starts, says a restore is under way, and s
   const start = source.indexOf("async function startServerOn(port, dataDir");
   assert.ok(start > -1);
   const body = source.slice(start, source.indexOf("async function startServerPackaged(", start));
+  assert.match(body, /OMB_DEFAULT_BOT_NAME:\s*app\.name/);
   // The folder this child runs on, never the active one: a switch starts another folder's server.
   assert.match(body, /const bootTimeoutMs = bootTimeoutFor\(dataDir\);/);
-  assert.match(body, /if \(bootTimeoutMs > SERVER_BOOT_TIMEOUT_MS\) startupScreen\?\.status\(nativeT\("native\.splash\.restoringBackup"\)\)/);
+  // The splash's line (and the window's page) come from restoreStarts, which says how long it may take and which try it is.
+  assert.match(body, /const restore = restoreStarts\.begin\(dataDir\); const bootTimeoutMs = bootTimeoutFor\(dataDir\);/);
+  assert.match(source, /installing: line => \{ startupScreen\?\.status\(`\$\{nativeT\("native\.restore\.title"\)\} \$\{line\}`\);/);
   assert.match(body, /pollServerIdentity\(\{[^}]*\n\s+bootTimeoutMs,\n/);
   assert.match(body, /abort: !stopped \|\| restoreWaitRanOut\(identity, bootTimeoutMs\)/);
   const packaged = source.slice(source.indexOf("async function startServerPackaged("), source.indexOf("function checkInManagedComposio("));

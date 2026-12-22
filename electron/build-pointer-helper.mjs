@@ -34,12 +34,13 @@ function built(args) {
 }
 
 /** `development`: this Mac's own architecture, unoptimised; otherwise universal, like the speech helper, since it
- * rides in both the arm64 and the x64 app. Each architecture is built on its own and the two are joined: SwiftPM's
- * multi-architecture build refuses the speech package, which names one target in two products. */
+ * rides in both the arm64 and the x64 app. Each architecture needs its own scratch directory because SwiftPM writes
+ * both builds to the same product path by default. SwiftPM's multi-architecture build refuses this package, which
+ * names one target in two products. */
 export function buildPointerHelper({ development = false } = {}) {
   // A release builds exactly the package versions Package.resolved pins.
   const base = ["build", "--package-path", packageDir, "-c", development ? "debug" : "release", "--product", "pointer-helper", ...(development ? [] : ["--only-use-versions-from-resolved-file"])];
-  const slices = development ? [built(base)] : ["arm64", "x86_64"].map((arch) => built([...base, "--arch", arch]));
+  const slices = development ? [built(base)] : ["arm64", "x86_64"].map((arch) => built([...base, "--arch", arch, "--scratch-path", path.join(packageDir, ".build", "kaiporbot", arch)]));
   rmSync(pointerHelperBundle, { recursive: true, force: true });
   mkdirSync(path.dirname(pointerHelperBinary), { recursive: true });
   copyFileSync(path.join(packageDir, "Info.plist"), path.join(pointerHelperBundle, "Contents", "Info.plist"));

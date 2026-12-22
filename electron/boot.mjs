@@ -3,7 +3,11 @@
 import module from "node:module";
 import { app } from "electron";
 
+import { resolveDesktopDataDir, resolveDesktopLogsDir } from "./desktop-data-dir.mjs";
 import { mainCompileCacheDir, settleCompileCache } from "./main-compile-cache.mjs";
+
+app.setPath("userData", resolveDesktopDataDir({ env: process.env, home: app.getPath("home") }));
+app.setPath("logs", resolveDesktopLogsDir(app.getPath("userData")));
 
 const root = mainCompileCacheDir({ packaged: app.isPackaged, userData: app.getPath("userData"), resourcesPath: process.resourcesPath });
 let enabled = false;

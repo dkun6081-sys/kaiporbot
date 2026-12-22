@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { createElement } from "react";
+import { act, createElement, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,7 +13,7 @@ vi.mock("@/state/store", async (original) => ({
 
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.admin }));
 
-const { TeamMenuItems } = await import("./SidebarTeamMenu");
+const { TeamMenuItems, useSidebarTeamMenuPosition } = await import("./SidebarTeamMenu");
 
 let root: Root;
 let host: HTMLElement;
@@ -25,6 +25,12 @@ const render = (department?: string) => flushSync(() => root.render(createElemen
 const markRead = () => host.querySelector<HTMLButtonElement>("[data-team-mark-read]");
 const settle = () => new Promise((done) => setTimeout(done, 0));
 const opsBot = (id: string, unread: boolean) => ({ id, threadId: `${id}-main`, section: "Ops", unread, tasks: [{ threadId: `${id}-main`, title: "Main", createdAt: 0, unread }] });
+
+function PositionedMenu({ initial }: { initial: { name: string; x: number; y: number } }) {
+  const [position, setPosition] = useState<{ name: string; x: number; y: number } | null>(initial);
+  const ref = useSidebarTeamMenuPosition(position, setPosition);
+  return createElement("div", { ref, style: { left: `${position?.x ?? initial.x}px`, top: `${position?.y ?? initial.y}px` } });
+}
 
 beforeEach(() => {
   fixture.dispatch.mockReset();
@@ -106,5 +112,24 @@ describe("a department's menu", () => {
       expect(item.querySelector(":scope > span")!.className.split(" ")).toEqual(expect.arrayContaining(["min-w-0", "truncate"]));
     }
     expect(host.querySelector("[data-team-settings] > svg")).not.toBeNull();
+  });
+});
+
+describe("a department menu's viewport placement", () => {
+  it("clamps its measured position and keeps it in view after resize", () => {
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    const bounds = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 200, 150));
+    try {
+      Object.assign(window, { innerWidth: 320, innerHeight: 250 });
+      flushSync(() => root.render(createElement(PositionedMenu, { initial: { name: "Ops", x: 280, y: 200 } })));
+      const menu = host.firstElementChild as HTMLElement;
+      expect(menu.style).toEqual(expect.objectContaining({ left: "112px", top: "92px" }));
+      Object.assign(window, { innerWidth: 180, innerHeight: 120 });
+      act(() => { window.dispatchEvent(new Event("resize")); });
+      expect(menu.style).toEqual(expect.objectContaining({ left: "8px", top: "8px" }));
+    } finally {
+      bounds.mockRestore();
+      Object.assign(window, { innerWidth: viewport.width, innerHeight: viewport.height });
+    }
   });
 });

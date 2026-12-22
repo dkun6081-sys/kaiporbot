@@ -8,7 +8,7 @@ vi.mock("@/state/store", () => ({ useStore: () => ({ state: f.state, dispatch: f
 vi.mock("@/lib/analytics", () => ({ track: f.track }));
 
 import { setLocale } from "@/lib/i18n";
-import { GROK_EXPORT_FORMAT, GROK_EXPORT_MAX_CHARS, GROK_EXPORT_PROMPT } from "../../shared/grok-import";
+import { GROK_EXPORT_ALL_PROMPT, GROK_EXPORT_FORMAT, GROK_EXPORT_MAX_CHARS, GROK_EXPORT_PROMPT } from "../../shared/grok-import";
 import { ComposerAttachments } from "./ComposerAttachments";
 import { GROK_BOT_MARK_PATH } from "./GrokBotMark";
 import { GrokMoveDialog } from "./GrokMoveDialog";
@@ -230,6 +230,21 @@ describe("Move from Grok Bot", () => {
     expect(host.querySelector('[data-grok-move="preview"]')).not.toBeNull();
   });
 
+  it("moves nothing from Downloads while export files there were left unread, and says why", async () => {
+    vi.stubGlobal("ogb", { remoteClient: { active: false } });
+    f.api.mockImplementation(async (path: string) => (path === "/api/setup-import/grok"
+      ? { files: [{ name: "grok-bot-export-drew.json", modifiedAt: 1, text: EXPORT }], skipped: ["grok-bot-export-drew-part-2.json"], bots: [] }
+      : path === "/api/mcp/servers" ? { servers: [] } : {}));
+    await open();
+    expect(shown()).toContain("Found in Downloads: Job Search");
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("grok-bot-export-drew-part-2.json");
+    const use = button("Use these")!;
+    expect(use.disabled).toBe(true);
+    await act(async () => use.click());
+    await tick();
+    expect(host.querySelector('[data-grok-move="preview"]')).toBeNull();
+  });
+
   it("on the desktop app says each Bot's chat comes over, then counts it or says why it didn't", async () => {
     vi.stubGlobal("ogb", { remoteClient: { active: false } });
     let history: unknown = { messages: 214 };
@@ -286,7 +301,7 @@ describe("Move from Grok Bot", () => {
     await act(async () => { vi.advanceTimersByTime(3_000); });
     await tick();
     expect(shown()).toContain("Arrived from Grok Bot: Job Search");
-    expect(shown()).toContain("The link stays on until you turn it off in Settings, and it never changes. What your agents send passes through MausBot's own service on the way to this computer and is not kept there.");
+    expect(shown()).toContain("The link stays on until you turn it off in Settings, and it never changes. What your agents send passes through Kaipor Bot's own service on the way to this computer and is not kept there.");
     expect(shown()).not.toMatch(/an hour/);
     await act(async () => { vi.advanceTimersByTime(3_000); });
     await tick();
@@ -427,7 +442,7 @@ describe("Move from Grok Bot", () => {
     reach = "connecting";
     await act(async () => { vi.advanceTimersByTime(3_000); });
     await tick();
-    expect(host.querySelector("[data-grok-move-reach]")?.textContent).toBe("On, but MausBot can't get online right now, so your agents can't reach it. It keeps trying, and the link stays the same.");
+    expect(host.querySelector("[data-grok-move-reach]")?.textContent).toBe("On, but Kaipor Bot can't get online right now, so your agents can't reach it. It keeps trying, and the link stays the same.");
     expect(host.querySelector<HTMLInputElement>('input[aria-label="Link for Grok Bot"]')!.value).toBe("https://broker.test/mcp/move/abc");
     expect(shown().match(/Arrived from Grok Bot: Job Search/g)).toHaveLength(1);
     await act(async () => host.querySelector<HTMLButtonElement>("[data-grok-move-use-arrived]")!.click());
@@ -498,6 +513,27 @@ describe("Move from Grok Bot", () => {
     await vi.waitFor(() => expect(host.querySelector("[data-grok-move]")).not.toBeNull());
     expect(host.querySelector('[role="dialog"]')).toBeNull();
     expect(start.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("copies the message for one Bot or the message for all Bots", async () => {
+    const before = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    try {
+      await open();
+      expect(shown()).toContain("Moving several Bots?");
+      await act(async () => button("Copy the message for all Bots")!.click());
+      await tick();
+      expect(writeText).toHaveBeenLastCalledWith(GROK_EXPORT_ALL_PROMPT);
+      expect(host.querySelector("[data-grok-move-copy-all]")!.textContent).toBe("Copied");
+      expect(host.querySelector("[data-grok-move-copy]")!.textContent).toBe("Copy the message");
+      await act(async () => button("Copy the message")!.click());
+      await tick();
+      expect(writeText).toHaveBeenLastCalledWith(GROK_EXPORT_PROMPT);
+    } finally {
+      if (before) Object.defineProperty(navigator, "clipboard", before);
+      else delete (navigator as { clipboard?: unknown }).clipboard;
+    }
   });
 
   it("scrolls inside the dialog, with its buttons always in view", async () => {

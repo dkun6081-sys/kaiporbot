@@ -40,7 +40,7 @@ function fixture(options = {}) {
   }
   let active;
   const tray = createSystemTray({ Tray, Menu: { buildFromTemplate: value => value },
-    nativeImage: { createFromPath: () => ({ resize: () => ({}) }) }, iconPath,
+    nativeImage: { createFromPath: () => ({ resize: () => ({}) }) }, iconPath, appName: options.appName,
     getWindow: () => active, onQuit: () => calls.push("quit") });
   const splash = createStartupScreen({ BrowserWindow: Window, iconPath, platform: "win32",
     isQuitting: () => false, onQuit: () => calls.push("quit"), onHide: win => tray.hide(win),
@@ -73,6 +73,14 @@ test("a loading screen that never becomes ready cannot block server startup", as
   win.webContents.emit("did-finish-load"); await flush();
   assert.equal(win.visible, true); assert.equal(splash.window.destroyed, true);
   assert.deepEqual(calls, ["finished"]);
+});
+
+test("the startup screen uses the configured desktop app name", async () => {
+  const { splash } = fixture({ appName: "Kaipor Bot" });
+  assert.equal(splash.window.options.title, "Kaipor Bot");
+  const html = startupScreenHtml(iconPath, { appName: "Kaipor Bot" });
+  assert.match(html, /<title>Kaipor Bot<\/title>/);
+  assert.match(html, /<h1>Kaipor Bot<\/h1>/);
 });
 
 test("a loading renderer crash unblocks startup before ready-to-show", async () => {
@@ -243,7 +251,7 @@ test("the startup screen says how the workspace came up, once", async t => {
   assert.equal(ways.at(-1), "hidden");
 });
 
-test("on Linux the lending indicator borrows the one tray icon and hands Open and Quit back", () => {
+test("on Linux the lending indicator borrows the one tray icon and hands the app menu back", () => {
   const made = [], opened = [];
   class Tray extends EventEmitter {
     constructor() { super(); made.push(this); }
@@ -255,16 +263,16 @@ test("on Linux the lending indicator borrows the one tray icon and hands Open an
   }
   const fakes = { Menu: { buildFromTemplate: value => value }, nativeImage: { createFromPath: () => ({ resize: () => ({}) }) }, iconPath };
   const win = new Window();
-  const tray = createSystemTray({ ...fakes, Tray, getWindow: () => win, onQuit: () => {} });
+  const tray = createSystemTray({ ...fakes, Tray, appName: "Kaipor Bot", getWindow: () => win, onQuit: () => {} });
   const labels = () => made[0].menu.filter(item => item.label).map(item => item.label);
   const openQuit = labels();
-  const lending = createLendingIndicator({ ...fakes, Tray: tray.Borrowed,
+  const lending = createLendingIndicator({ ...fakes, Tray: tray.Borrowed, appName: "Kaipor Bot",
     onPause: () => {}, onResume: () => {}, onActivity: () => {}, device: "PC" });
   win.on("show", () => opened.push("show"));
 
   lending.update({ clouds: ["My Cloud"], using: [], paused: false });
   assert.equal(made.length, 1, "no second tray icon");
-  assert.match(made[0].tooltip, /^OpenMausBot: My Cloud/);
+  assert.match(made[0].tooltip, /^Kaipor Bot: My Cloud/);
   assert.ok(labels().includes("Pause"));
   tray.relabel();
   assert.ok(labels().includes("Pause"), "a language change does not put Open and Quit over the lending menu");
@@ -273,7 +281,7 @@ test("on Linux the lending indicator borrows the one tray icon and hands Open an
 
   lending.update({ clouds: [], using: [], paused: false });
   assert.equal(made[0].isDestroyed(), false);
-  assert.equal(made[0].tooltip, "OpenMausBot");
+  assert.equal(made[0].tooltip, "Kaipor Bot");
   assert.deepEqual(labels(), openQuit);
 
   lending.update({ clouds: ["My Cloud"], using: [], paused: false });
