@@ -15824,5 +15824,16 @@
   "chinaSocial.manualStatus": "Official page · you review and publish",
   "feishu.description": "Search and work with Feishu docs, messages, group chats, and the tools Feishu makes available to your account.",
   "chinaSocial.xiaohongshu.description": "Open Xiaohongshu’s official creator page from KaiporBot; review, upload and publish there yourself. This shortcut does not connect an account or grant note publishing API access.",
-  "call.group.meetingLocalOnly": "Meetings run on This computer for now."
+  "call.group.meetingLocalOnly": "Meetings run on This computer for now.",
+  "finance.invalidSetup": "Add one remote MCP address for this product, not a command or a group of servers.",
+  "finance.section": "Finance and accounting",
+  "finance.subtitle": "Add a vendor or tenant authorized MCP service, then grant each Bot separately.",
+  "finance.configured": "Configured",
+  "finance.add": "Add connection",
+  "finance.manage": "Manage connection",
+  "finance.openOfficialGuide": "Open official setup guide",
+  "finance.kingdee.hint": "Kingdee's developer center offers product APIs; an official MCP endpoint for AI Xingchen has not been verified. Ask Kingdee or an authorized provider for an MCP configuration for your company and account set, then paste it here. Kaipor Bot accepts MCP, not a regular OpenAPI URL.",
+  "finance.yonyou.hint": "First identify your Yonyou product (for example YonBIP, YonSuite, or U8/U9), then request API access for the company and account set. Kaipor Bot needs an MCP URL or JSON from Yonyou or a provider you authorized; a regular OpenAPI URL cannot be used as an MCP connection.",
+  "finance.botGrantAfterConnect": "After the service passes its tool check, return here and explicitly grant each Bot below.",
+  "finance.pastePlaceholder": "Paste the official MCP URL or generated mcpServers JSON"
 }

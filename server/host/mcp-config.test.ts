@@ -116,6 +116,46 @@ describe("Gitee token storage", () => {
   });
 });
 
+describe("finance onboarding", () => {
+  it("blocks unsealed credentials, unsafe links and inline key imports", async () => {
+    const { config, cfg } = fixture();
+    const entry = { ...remote(), headers: { Authorization: "Bearer fake-finance" } };
+    expect(config.add("yonyou", entry).status).toBe(409);
+    expect(config.add("kingdee-xingchen", { ...remote(), headers: { "X-Key": "fixture" } }).status).toBe(400);
+    expect((await config.addMany(async () => ({ servers: { yonyou: entry } }))).status).toBe(400);
+    expect(config.add("yonyou", remote("https://tenant.example/mcp?key=fixture")).status).toBe(400);
+    expect(cfg.mcpServers).toEqual({});
+  });
+
+  it("persists a finance Bearer only in the sealed store and clears it on removal", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "finance-sealed-"));
+    try {
+      const file = join(dir, "sign-in.json"), seal = { kind: "sealed" as const, key: randomBytes(32) };
+      const { config, cfg } = fixture({ mcpOAuth: new McpOAuthManager({ file, seal }) });
+      const url = "https://tenant.example/mcp";
+      const entry = { ...remote(url), headers: { Authorization: "Bearer fixture-only-finance" } };
+      expect(config.add("kingdee-xingchen", entry).status).toBe(201);
+      expect(JSON.stringify(cfg)).not.toContain("fixture-only-finance");
+      expect(readFileSync(join(dir, "sign-in.sealed"), "utf8")).not.toContain("fixture-only-finance");
+      const read = () => new McpOAuthManager({ file, seal }).accessToken("kingdee-xingchen", url);
+      expect(await read()).toBe("fixture-only-finance");
+      expect(config.remove("kingdee-xingchen").status).toBe(200);
+      expect(await read()).toBeNull();
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it("requires a successful tool check on the current finance address", async () => {
+    const { config } = fixture();
+    const fake = await startFakeHttpMcp({ tools: [] });
+    try {
+      expect(config.add("yonyou", remote(fake.url)).status).toBe(201);
+      expect(config.setEnabled("yonyou", true).status).toBe(409);
+      expect(await config.test("yonyou", { signal: new AbortController().signal })).toMatchObject({ body: { ok: false } });
+      expect(config.setEnabled("yonyou", true).status).toBe(409);
+    } finally { await fake.close(); }
+  });
+});
+
 describe("shared MCP config", () => {
   it("keeps personal header and test sign-in refusals coded without changing English or status", async () => {
     const { cfg, config } = fixture({ personal: ["personal"] });

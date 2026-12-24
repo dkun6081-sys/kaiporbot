@@ -3,11 +3,13 @@ import { useEffect, useSyncExternalStore } from "react";
 import { api } from "@/state/store";
 import { isGitee } from "../../shared/gitee";
 import { hostedMcpApp, type HostedMcpAppId } from "./hosted-mcp-apps";
+import { isFinanceMcpServer } from "../../shared/finance-mcp";
 
 export interface McpServerSummary {
   name: string;
   enabled: boolean;
   hostedApp?: HostedMcpAppId;
+  finance?: true;
   keyOff?: boolean;
   /** The bot whose own server this is. */
   bot?: string;
@@ -34,7 +36,7 @@ export function updateMcpServers(servers: ReadonlyArray<McpServerSummary & { typ
   inflight = null;
   cached = { servers: servers.map((server) => {
     const hosted = server.type === "http" ? hostedMcpApp(server) : undefined;
-    return { name: server.name, enabled: Boolean(server.enabled), ...(server.bot ? { bot: server.bot } : {}), ...(server.offFor?.length ? { offFor: server.offFor } : {}), ...(server.url ? { host: serverHost(server.url) } : {}), ...(server.keyOff ? { keyOff: true } : {}), ...(hosted ? { hostedApp: hosted.id } : {}) };
+    return { name: server.name, enabled: Boolean(server.enabled), ...(server.bot ? { bot: server.bot } : {}), ...(server.offFor?.length ? { offFor: server.offFor } : {}), ...(server.url ? { host: serverHost(server.url) } : {}), ...(server.keyOff ? { keyOff: true } : {}), ...(hosted ? { hostedApp: hosted.id } : {}), ...(isFinanceMcpServer(server) || server.finance ? { finance: true as const } : {}) };
   }), error: false };
   for (const listener of listeners) listener();
 }
@@ -73,7 +75,7 @@ export function useMcpServers(here = true): { servers: McpServerSummary[] | null
 }
 
 export function requiresGrant(server: McpServerSummary & { type?: string; url?: string }): boolean {
-  return server.hostedApp === "gitee" || isGitee(server);
+  return server.hostedApp === "gitee" || isGitee(server) || !!server.finance || isFinanceMcpServer(server);
 }
 
 /** The servers a bot can be given: every bot's, and its own. */

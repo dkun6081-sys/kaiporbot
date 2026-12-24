@@ -14158,5 +14158,16 @@
   "chinaSocial.channels.title": "微信视频号",
   "chinaSocial.manualStatus": "官方创作页面 · 由你检查并发布",
   "feishu.description": "通过飞书官方连接器搜索和处理文档、消息、群聊，以及飞书向你的账号开放的工具。",
-  "chinaSocial.xiaohongshu.title": "小红书"
+  "chinaSocial.xiaohongshu.title": "小红书",
+  "finance.invalidSetup": "请只添加一个与所选产品匹配的远程 MCP 地址，不要粘贴命令或多个服务。",
+  "finance.section": "财务与会计",
+  "finance.subtitle": "添加厂商或企业授权的 MCP 服务，并逐个授权给 Bot。",
+  "finance.configured": "已配置",
+  "finance.add": "添加连接",
+  "finance.manage": "管理连接",
+  "finance.openOfficialGuide": "打开官方接入说明",
+  "finance.kingdee.hint": "金蝶开发者中心提供产品开放能力；金蝶 AI 星辰的官方 MCP 地址目前未核实。请先由金蝶或你已授权的服务商为目标企业和账套提供 MCP 配置，再粘贴到这里。Kaipor Bot 只接受 MCP，不会把普通 OpenAPI 地址当作 MCP 连接。",
+  "finance.yonyou.hint": "先确认你的用友产品版本（例如 YonBIP、YonSuite、U8/U9），再按该产品为目标企业和账套申请接口权限。Kaipor Bot 需要厂商或你已授权的服务商提供 MCP 地址/JSON；普通 OpenAPI 地址不能直接作为 MCP 连接。",
+  "finance.botGrantAfterConnect": "服务通过工具检查后，回到此卡片为需要使用的 Bot 单独授权。",
+  "finance.pastePlaceholder": "粘贴官方 MCP 地址或生成的 mcpServers JSON"
 }

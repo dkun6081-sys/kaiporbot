@@ -1,3 +1,4 @@
+import { financeAccess } from "../../shared/finance-mcp.ts";
 import { isGitee } from "../../shared/gitee.ts";
 import { userError, userErrorFields } from "../user-errors.ts";
 import { hostedWorkspaceConfiguration } from "../enterprise.ts";
@@ -22,7 +23,7 @@ function botMcpServers(listed: readonly ListedMcpServer[], bot: { id: string; mc
   return listed.filter((server) => mcpServerServes(server, bot.id)).map((server) => ({
     name: server.name,
     enabled: server.enabled,
-    on: server.enabled && (bot.mcpServers ? bot.mcpServers.includes(server.name) : !isGitee(server)),
+    on: server.enabled && financeAccess(server.name, server, bot.mcpServers) && (!!bot.mcpServers || !isGitee(server)),
     ...(server.offFor?.includes(bot.id) ? { offFor: true as const } : {}),
   }));
 }

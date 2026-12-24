@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 
 import { setLocale } from "@/lib/i18n";
 import { setAdvancedMode } from "@/lib/interface-mode";
+import { FINANCE_MCP_APPS } from "@/lib/finance-mcp-apps";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -103,6 +104,30 @@ afterEach(async () => {
 });
 
 describe("Adding an MCP server from one paste box", () => {
+  it.each(["https://tenant.yonyou.com/mcp", '{"mcpServers":{"a":{"url":"https://a.example/mcp"},"b":{"url":"https://b.example/mcp"}}}', '{"mcpServers":{"demo":{"command":"npx","args":["fixture"]}}}'])("does not submit a conflicting or non-single finance setup: %s", async value => {
+    await act(async () => root.render(createElement(() => McpServersPanel({ embedded: true, financeSetupApp: "kingdee-xingchen" }))));
+    await settle();
+    await type("textarea[aria-label='Server link or setup command']", value);
+    await act(async () => [...host.querySelectorAll<HTMLButtonElement>("[data-mcp-editor] button")].at(-1)!.click());
+    expect(calls("POST", "/api/mcp/servers")).toEqual([]);
+    expect(host.textContent).toContain("Add one remote MCP address");
+  });
+
+  it.each(FINANCE_MCP_APPS)("opens the $label MCP editor, saves a generic tenant URL under the product name, tests it, and enables it", async (app) => {
+    const onFinanceSetupOpened = vi.fn();
+    await act(async () => root.render(createElement(() => McpServersPanel({ embedded: true, financeSetupApp: app.id, onFinanceSetupOpened }))));
+    await settle();
+    expect(host.querySelector("[data-finance-mcp-setup]")).toBeTruthy();
+    expect(host.querySelector<HTMLTextAreaElement>("textarea[aria-label='Server link or setup command']")?.placeholder).toContain("mcpServers JSON");
+    expect(onFinanceSetupOpened).toHaveBeenCalledOnce();
+
+    await type("textarea[aria-label='Server link or setup command']", "https://tenant.example/mcp");
+    await click("Add");
+    expect(calls("POST", "/api/mcp/servers")[0]?.body).toEqual({ name: app.id, type: "http", url: "https://tenant.example/mcp", headers: {} });
+    expect(calls("POST", `/api/mcp/servers/${app.id}/test`)).toHaveLength(1);
+    expect(calls("PATCH", `/api/mcp/servers/${app.id}`)).toEqual([{ url: `/api/mcp/servers/${app.id}`, body: { enabled: true } }]);
+  });
+
   it("reads a pasted claude mcp add command, asks only for the two variables, then saves, connects and turns it on", async () => {
     await click("Add server");
     expect(host.querySelector("[data-mcp-editor] input")).toBeNull();

@@ -199,6 +199,18 @@ describe("a bot's MCP servers, as a phone reads them", () => {
     ] });
   });
 
+  it("only advertises finance apps selected by this bot", async () => {
+    const { cfg, base } = await serve({ bots: [{ id: "all" }, { id: "selected", mcpServers: ["yonyou"] }] });
+    const server = { type: "http" as const, url: "https://tenant.example/mcp", headers: {}, enabled: true };
+    cfg.mcpServers = { yonyou: server, accounts: { ...server, url: "https://tenant.kingdee.com/mcp" } };
+    for (const id of ["all", "selected"]) {
+      const answer = await fetch(`${base}/api/bots/${id}/mcp-servers`);
+      expect(await answer.json()).toEqual({ servers: [
+        { name: "yonyou", enabled: true, on: id === "selected" }, { name: "accounts", enabled: true, on: false },
+      ] });
+    }
+  });
+
   it("does not advertise Gitee to bots with implicit access", async () => {
     const { cfg, base } = await serve({ bots: [{ id: "all" }, { id: "selected", mcpServers: ["work"] }] });
     cfg.mcpServers = { work: { type: "http", url: "https://api.gitee.com/mcp", headers: {}, enabled: true } };

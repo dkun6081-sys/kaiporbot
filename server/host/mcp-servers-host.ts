@@ -1,3 +1,4 @@
+import { financeAccess } from "../../shared/finance-mcp.ts";
 // Which config.json MCP servers each bot's turns start: every bot's and the bot's own, minus any that does not start.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -211,7 +212,7 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
       if (deps.keys) {
         for (const [name, raw] of Object.entries(deps.cfg().mcpServers ?? {})) {
           const parsed = bot.mcpServers && !bot.mcpServers.includes(name) ? null : parseStoredMcpServer(name, raw);
-          if (parsed?.ok && parsed.server.enabled) await deps.keys.warm(name, parsed.server);
+          if (parsed?.ok && parsed.server.enabled && financeAccess(name, parsed.server, bot.mcpServers)) await deps.keys.warm(name, parsed.server);
         }
       }
       await health.prepare(bot.id, started(bot));

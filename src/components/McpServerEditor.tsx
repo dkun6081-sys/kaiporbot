@@ -6,6 +6,7 @@ import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import { readMcpPaste, type McpPasteError } from "@/lib/mcp-paste";
+import { financeMcpAppOf, type FinanceMcpApp } from "@/lib/finance-mcp-apps";
 
 import { McpResultBudgetField, withResultBudget, type McpMessage } from "./McpResultBudgetField";
 import { McpSecretRows } from "./McpSecretRows";
@@ -31,8 +32,10 @@ function where(draft: McpDraft): string {
 
 /** Add: one box for a link, a setup command or a config block, and the form only for what it couldn't fill. Edit: the
  * form, or with `fixKeys` only the header values, typed again. */
-export function McpServerEditor({ server, fixKeys = false, taken, team, busy, onCancel, onSubmit }: {
+export function McpServerEditor({ server, financeApp, suggestedName, fixKeys = false, taken, team, busy, onCancel, onSubmit }: {
   server?: McpServerListing;
+  financeApp?: FinanceMcpApp;
+  suggestedName?: string;
   fixKeys?: boolean;
   taken: readonly string[];
   team: boolean;
@@ -42,7 +45,7 @@ export function McpServerEditor({ server, fixKeys = false, taken, team, busy, on
 }) {
   const adding = !server;
   const [text, setText] = useState("");
-  const [drafts, setDrafts] = useState<McpDraft[]>(() => server ? [draftFor(server)] : []);
+  const [drafts, setDrafts] = useState<McpDraft[]>(() => server ? [draftFor(server)] : suggestedName ? [{ ...emptyDraft(), name: suggestedName }] : []);
   const [pasteError, setPasteError] = useState<McpPasteError | null>(null);
   const keysOnly = fixKeys && server !== undefined && isRemoteMcpListing(server);
   const [details, setDetails] = useState(!adding && !keysOnly);
@@ -61,10 +64,24 @@ export function McpServerEditor({ server, fixKeys = false, taken, team, busy, on
     setError(null);
     const read = readMcpPaste(value, taken);
     setPasteError(read && !read.ok ? read.error : null);
-    setDrafts((current) => read?.ok ? read.servers.map(draftFromPaste) : !details ? [] : current.length === 1 ? current : [emptyDraft()]);
+    setDrafts((current) => {
+      if (read?.ok) {
+        const pasted = read.servers.map(draftFromPaste);
+        if (financeApp && suggestedName && pasted.length === 1) {
+          return [{ ...pasted[0]!, name: suggestedName }];
+        }
+        return pasted;
+      }
+      return !details ? [] : current.length === 1 ? current : [emptyDraft()];
+    });
   };
 
   const submit = () => {
+    const vendor = financeApp && draft && financeMcpAppOf({ name: "", url: draft.url });
+    if (financeApp && (!draft || draft.transport !== "remote" || draft.name !== financeApp.id || (vendor && vendor.id !== financeApp.id))) {
+      setError({ key: "finance.invalidSetup" });
+      return;
+    }
     const items: McpServerSubmission[] = [];
     for (const each of drafts) {
       const prepared = withResultBudget(each.resultBudget, () => draftBody(each, server));
@@ -89,11 +106,18 @@ export function McpServerEditor({ server, fixKeys = false, taken, team, busy, on
             : <McpSecretRows kind="header" rows={draft.headers} onChange={(headers) => setDraft((current) => ({ ...current, headers }))} />}
         </div>
       )}
+      {adding && financeApp && (
+        <div data-finance-mcp-setup="" className="mt-3 rounded-lg bg-raised/60 px-3 py-2.5 text-[12px] leading-relaxed text-ink-secondary">
+          <p>{t(financeApp.setupHintKey)}</p>
+          <a className="mt-1 inline-block font-medium text-accent-text hover:underline" href={financeApp.setupUrl} target="_blank" rel="noreferrer">{t("finance.openOfficialGuide")}</a>
+          <p className="mt-1">{t("finance.botGrantAfterConnect")}</p>
+        </div>
+      )}
       {adding && (
         <label className="mt-3 block">
           <span className="text-[13px] text-ink">{t("mcp.paste.prompt")}</span>
           <textarea autoFocus aria-label={t("mcp.paste.label")} value={text} onChange={(event) => paste(event.target.value)} spellCheck={false} rows={3}
-            placeholder="https://mcp.example.com/mcp"
+            placeholder={financeApp ? t("finance.pastePlaceholder") : "https://mcp.example.com/mcp"}
             className="mt-2 w-full resize-y rounded-lg border border-hairline/60 bg-raised px-3 py-2.5 font-mono text-[12px] leading-relaxed text-ink outline-none focus:border-accent" />
         </label>
       )}
@@ -122,14 +146,14 @@ export function McpServerEditor({ server, fixKeys = false, taken, team, busy, on
         </div>
       )}
       {(adding || keysOnly) && drafts.length <= 1 && (
-        <button type="button" aria-expanded={details} onClick={() => { setDetails(!details); if (!drafts.length) setDrafts([emptyDraft()]); }}
+        <button type="button" aria-expanded={details} onClick={() => { setDetails(!details); if (!drafts.length) setDrafts([{ ...emptyDraft(), name: suggestedName ?? "" }]); }}
           className="mt-3 inline-flex items-center gap-1 text-[12px] font-medium text-ink-secondary hover:text-ink">
           {details ? <ChevronDown size={14} /> : <ChevronRight size={14} />} {t("mcp.details")}
         </button>
       )}
       {details && draft && (
         <div className="mt-3">
-          {adding && (
+          {adding && !financeApp && (
             <div className="inline-flex rounded-lg bg-raised p-0.5" role="radiogroup" aria-label={t("mcp.field.type")}>
               {(["remote", "stdio"] as const).map((transport) => (
                 <button key={transport} type="button" role="radio" aria-checked={draft.transport === transport} onClick={() => setDraft((current) => ({ ...current, transport }))}
@@ -142,7 +166,7 @@ export function McpServerEditor({ server, fixKeys = false, taken, team, busy, on
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <label className="block">
               <span className={LABEL}>{t("mcp.field.name")}</span>
-              <input disabled={!adding} value={draft.name} maxLength={32} placeholder="github" className={cn(FIELD, "disabled:opacity-60")}
+              <input disabled={!adding || !!financeApp} value={draft.name} maxLength={32} placeholder="github" className={cn(FIELD, "disabled:opacity-60")}
                 onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value.toLowerCase() }))} />
             </label>
             {draft.transport === "remote" ? (

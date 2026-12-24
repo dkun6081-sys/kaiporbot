@@ -1,3 +1,4 @@
+import { financeAccess } from "../shared/finance-mcp.ts";
 import type { McpServerSpec } from "./contracts.ts";
 import type { AppConfig } from "./config.ts";
 import { giteeMcpConfig } from "./gitee-mcp-config.ts";
@@ -23,7 +24,7 @@ export function customMcpServers(cfg: AppConfig, only?: string[], botId?: string
       skipMcpEntry(name, `${parsed.error} Expected { "command": "npx", "args": [...], "env": { ... } } or { "type": "http", "url": "https://…", "headers": { ... } }`);
       continue;
     }
-    if (!parsed.server.enabled || parsed.server.runsOn || !mcpServerServes(parsed.server, botId)) continue;
+    if (!financeAccess(name, parsed.server, only) || !parsed.server.enabled || parsed.server.runsOn || !mcpServerServes(parsed.server, botId)) continue;
     const gitee = giteeMcpConfig(name, parsed.server, only);
     if (gitee !== undefined) {
       if (gitee) out[name] = gitee;

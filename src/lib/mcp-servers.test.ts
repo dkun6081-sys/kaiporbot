@@ -8,7 +8,7 @@ vi.mock("react", async (importOriginal) => ({
   useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) => snapshot(),
 }));
 
-import { mcpServersForBot, mcpServersOfBot, mcpSwitch } from "./mcp-servers";
+import { mcpServersForBot, mcpServersOfBot, mcpSwitch, requiresGrant } from "./mcp-servers";
 
 describe("mcpServersForBot", () => {
   const all = [
@@ -29,6 +29,21 @@ describe("mcpServersForBot", () => {
     expect(mcpSwitch(servers, undefined, "work")).toEqual(["notes", "linear", "work"]);
   });
 
+  it("keeps Kingdee and Yonyou servers out of default Bot access until explicitly granted", () => {
+    const servers = [
+      ...all,
+      { name: "kingdee-xingchen", enabled: true },
+      { name: "yonyou-bip", enabled: true },
+    ];
+    expect(servers.slice(-2).every(requiresGrant)).toBe(true);
+    expect(mcpServersForBot(servers, undefined, "b1").map(server => server.name)).toEqual(["notes", "linear"]);
+    const afterGrant = mcpSwitch(servers, undefined, "kingdee-xingchen");
+    expect(afterGrant).toEqual(["notes", "linear", "kingdee-xingchen"]);
+    expect(mcpServersForBot(servers, afterGrant, "b1").map(server => server.name)).toEqual(afterGrant);
+    const afterRevoke = mcpSwitch(servers, afterGrant, "kingdee-xingchen");
+    expect(mcpServersForBot(servers, afterRevoke, "b1").map(server => server.name)).toEqual(["notes", "linear"]);
+  });
+
   it("narrows to the bot's own names and never revives a disabled server", () => {
     expect(mcpServersForBot(all, ["linear", "off", "gone"], "b1").map((s) => s.name)).toEqual(["linear"]);
     expect(mcpServersForBot(all, [], "b1")).toEqual([]);
@@ -46,6 +61,14 @@ describe("shared MCP inventory", () => {
   beforeEach(() => { vi.resetModules(); fixture.api.mockReset(); fixture.effects = []; });
   const notes = { name: "notes", enabled: true };
   const changed = { name: "notes", enabled: false };
+
+  it("keeps URL-only finance identification without caching the tenant address", async () => {
+    const { updateMcpServers, useMcpServers } = await import("./mcp-servers");
+    updateMcpServers([{ name: "work", type: "http", enabled: true, url: "https://tenant.kingdee.com/mcp" }]);
+    const stored = useMcpServers().servers!;
+    expect(stored).toEqual([{ name: "work", enabled: true, finance: true }]);
+    expect(mcpSwitch([...stored, notes], null, "notes")).toEqual([]);
+  });
 
   it("renders cached inventory immediately and revalidates when Access mounts", async () => {
     fixture.api.mockResolvedValue({ servers: [changed] });

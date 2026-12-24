@@ -43,6 +43,7 @@ import { isRemoteMcpListing, type McpServerListing } from "./mcp-draft";
 import { HOSTED_KEY_HEADER, HOSTED_MCP_APPS, hostedConnections, hostedEntry, hostedMcpApp, hostedServerName, mcpServerConnected, ownMcpServer, PARTNER_APPS, type HostedApp, type HostedConnections, type HostedMcpAppId } from "@/lib/hosted-mcp-apps";
 import { CHAT_TOOL_LIMIT, chatToolBudgetFit } from "../../shared/tool-budget";
 import { openBotSettings } from "./bot-panel/panel-link";
+import { FINANCE_MCP_APPS, financeMcpAppOf, type FinanceMcpAppId } from "@/lib/finance-mcp-apps";
 
 export interface ProbeResult {
   ok: boolean;
@@ -127,11 +128,13 @@ export interface HostedCardsProps {
 
 /** `hostedCards`: render the one-click card of each hosted MCP app (one instance, one server load, one sign-in at a time)
  * instead of the server list. `hideHosted`: leave hosted apps' servers (and Postiz's) out of the list, since their cards show them. */
-export function McpServersPanel({ embedded = false, hostedCards, hideHosted = false, refreshKey = 0 }: {
+export function McpServersPanel({ embedded = false, hostedCards, hideHosted = false, refreshKey = 0, financeSetupApp = null, onFinanceSetupOpened }: {
   embedded?: boolean;
   hostedCards?: HostedCardsProps;
   hideHosted?: boolean;
   refreshKey?: number;
+  financeSetupApp?: FinanceMcpAppId | null;
+  onFinanceSetupOpened?(): void;
 } = {}) {
   const dispatch = useStoreDispatch();
   const { policy, team } = useStoreSelector((state) => ({ policy: state.config?.managedPolicy, team: Boolean(state.config?.team) }), sameFields);
@@ -156,6 +159,8 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
   const [callbackError, setCallbackError] = useState<string | null>(null);
   const [completingSignIn, setCompletingSignIn] = useState(false);
   const [fixingKeys, setFixingKeys] = useState(false);
+  const [financeEditorApp, setFinanceEditorApp] = useState<FinanceMcpAppId | null>(null);
+  const lastFinanceRequest = useRef<FinanceMcpAppId | null>(null);
   /** Each server a passing test just switched on, and when; and the one being tested to switch it on. */
   const switchedOn = useRef<Record<string, number>>({});
   const [connecting, setConnecting] = useState<string | null>(null);
@@ -242,13 +247,31 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
     });
   }, []);
 
-  const closeEditor = () => { setEditing(null); setFixingKeys(false); };
+  const closeEditor = () => { setEditing(null); setFinanceEditorApp(null); setFixingKeys(false); };
   const openEditor = (name: string | "new", keys = false) => {
+    setFinanceEditorApp(null);
     setEditing(name);
     setFixingKeys(keys);
     setError(null);
     setNotice(null);
   };
+  useEffect(() => {
+    if (!financeSetupApp) { lastFinanceRequest.current = null; return; }
+    if (!embedded || servers === null || lastFinanceRequest.current === financeSetupApp) return;
+    lastFinanceRequest.current = financeSetupApp;
+    const found = servers.find(server => financeMcpAppOf(server)?.id === financeSetupApp && mcpServerConnected(server) && !server.keyOff)
+      ?? servers.find(server => financeMcpAppOf(server)?.id === financeSetupApp);
+    if (found) {
+      openEditor(found.name);
+    } else {
+      setFinanceEditorApp(financeSetupApp);
+      setEditing("new");
+      setFixingKeys(false);
+      setError(null);
+      setNotice(null);
+    }
+    onFinanceSetupOpened?.();
+  }, [financeSetupApp, embedded, servers, onFinanceSetupOpened]);
 
   /** Tests a server and turns it on when it answers; what it said stays on its row. `saved`: it was just saved. */
   const connect = async (name: string, saved = false): Promise<ProbeResult> => {
@@ -331,7 +354,7 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
           body = { ...body, headers: Object.fromEntries(Object.keys(headers).map((name) => [name, ""])) };
         }
       }
-      listed((await api(`/api/mcp/servers/${encodeURIComponent(item.name)}`, { method: "PUT", body: JSON.stringify({ ...body, enabled: existing.enabled }) })).servers);
+      listed((await api(`/api/mcp/servers/${encodeURIComponent(item.name)}`, { method: "PUT", body: JSON.stringify({ ...body, enabled: financeMcpAppOf(existing) ? false : existing.enabled }) })).servers);
       if (ownKey) await api(`/api/team/my-connections/mcp/${encodeURIComponent(item.name)}/key`, { method: "PUT", body: JSON.stringify({ value: ownKey, url: body.url }) });
       closeEditor();
     } catch (cause) {
@@ -344,6 +367,7 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
   };
 
   const toggle = async (server: McpServerListing) => {
+    if (!server.enabled && financeMcpAppOf(server)) { await connect(server.name); return; }
     if (server.enabled && Date.now() - (switchedOn.current[server.name] ?? 0) < SWITCH_SETTLE_MS) {
       setNotice({ key: "mcp.switchedOnByTest", params: { name: server.name } });
       return;
@@ -767,7 +791,7 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
         {restricted && policy && <p role="status" className="mt-3 text-[13px] leading-relaxed text-ink-secondary">{t("policy.mcpRestricted", { organization: policy.organizationName })}</p>}
         {signInsLocked && <div role="status" className="mt-3 rounded-lg bg-warning/10 px-3 py-2 text-[12px] text-warning">{t(signInsLocked === "keys" ? "mcp.auth.locked" : "mcp.auth.unreadable")}{signInsLocked === "keys" && <SavedKeysReset />}</div>}
         {(editing === "new" || editingServer) && (
-          <McpServerEditor key={`${editing}${fixingKeys ? ":keys" : ""}`} server={editingServer} fixKeys={fixingKeys} taken={(servers ?? []).map((server) => server.name)} team={team}
+          <McpServerEditor key={`${editing}${financeEditorApp ? `:${financeEditorApp}` : ""}${fixingKeys ? ":keys" : ""}`} server={editingServer} financeApp={financeEditorApp ? FINANCE_MCP_APPS.find(app => app.id === financeEditorApp) : undefined} suggestedName={financeEditorApp ?? undefined} fixKeys={fixingKeys} taken={(servers ?? []).map((server) => server.name)} team={team}
             busy={busy !== null} onCancel={closeEditor} onSubmit={(items) => void (editing === "new" ? addServers(items) : saveEdit(items))} />
         )}
         {panelError && <div role="alert" className="mt-3 rounded-lg bg-danger/10 px-3 py-2 text-[12px] text-danger">{typeof panelError === "string" ? panelError : t(panelError.key, panelError.params)}</div>}

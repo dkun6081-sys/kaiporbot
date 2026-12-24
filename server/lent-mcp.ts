@@ -1,3 +1,4 @@
+import { financeAccess } from "../shared/finance-mcp.ts";
 // MCP servers saved here that run on a computer lent to this server (`runsOn`). A bot's turn reaches each one as an MCP
 // server at this server's own address, and every call goes to that computer as a lending job: nothing here starts its
 // command or fetches its address. Security: the computer gets the server exactly as it is saved here, keys included,
@@ -93,7 +94,7 @@ export function elsewhereServers(cfg: Pick<AppConfig, "mcpServers">, bot: Bot): 
   return Object.entries(cfg.mcpServers ?? {}).flatMap(([name, raw]): Array<[string, ElsewhereServer]> => {
     if (bot.mcpServers && !bot.mcpServers.includes(name)) return [];
     const parsed = parseStoredMcpServer(name, raw);
-    if (!parsed.ok || !parsed.server.enabled || !parsed.server.runsOn || !mcpServerServes(parsed.server, bot.id) || !canUseMcpServer(bot.toolScope, name)) return [];
+    if (!parsed.ok || !financeAccess(name, parsed.server, bot.mcpServers) || !parsed.server.enabled || !parsed.server.runsOn || !mcpServerServes(parsed.server, bot.id) || !canUseMcpServer(bot.toolScope, name)) return [];
     return [[name, parsed.server as ElsewhereServer]];
   });
 }
