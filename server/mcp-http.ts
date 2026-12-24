@@ -1,3 +1,4 @@
+import { isGitee, giteeHeaders, giteeTools } from "../shared/gitee.ts";
 // This client never logs a header value.
 import { request as httpRequest, type IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
@@ -299,6 +300,7 @@ async function readHttpErrorDetail(response: Response, signal?: AbortSignal): Pr
 
 export class RemoteMcpClient {
   private readonly target: RemoteMcpSpec;
+  private readonly permitted?: Set<string>;
   private readonly fetchImpl: typeof fetch;
   private readonly maxBytes: number;
   private readonly onNotification: ((message: JsonRpcMessage) => void) | undefined;
@@ -312,7 +314,10 @@ export class RemoteMcpClient {
   private readonly sseAbort = new AbortController();
 
   constructor(target: RemoteMcpSpec, options: { fetch?: typeof fetch; maxBytes?: number; onNotification?: (message: JsonRpcMessage) => void } = {}) {
-    this.target = target;
+    if (isGitee(target)) {
+      this.permitted = new Set(giteeTools(target.headers));
+      this.target = { ...target, headers: giteeHeaders(target.headers) };
+    } else this.target = target;
     this.fetchImpl = options.fetch ?? fetch;
     this.maxBytes = options.maxBytes ?? MAX_REMOTE_MCP_BYTES;
     this.onNotification = options.onNotification;
@@ -356,6 +361,10 @@ export class RemoteMcpClient {
   request(method: string, params: unknown, signal: AbortSignal): Promise<unknown> {
     if (this.closed) return Promise.reject(new McpHttpError("protocol", "client closed"));
     if (signal.aborted) return Promise.reject(new McpHttpError("network", "aborted"));
+    const permitted = this.permitted;
+    if (permitted && method === "tools/call" && (!isRecord(params) || typeof params.name !== "string" || !permitted.has(params.name))) {
+      return Promise.reject(new McpRpcError(-32602, "This action is not enabled for Gitee."));
+    }
     const id = this.nextId++;
     const frame = { jsonrpc: "2.0", id, method, ...(params === undefined ? {} : { params }) };
     const onAbort = () => {
@@ -363,7 +372,11 @@ export class RemoteMcpClient {
     };
     if (method !== "initialize") signal.addEventListener("abort", onAbort, { once: true });
     const reply = this.target.type === "sse" ? this.sseRequest(id, frame, signal) : this.streamableRequest(id, frame, signal);
-    return reply.finally(() => signal.removeEventListener("abort", onAbort));
+    const settled = reply.finally(() => signal.removeEventListener("abort", onAbort));
+    if (!permitted || method !== "tools/list") return settled;
+    return settled.then(result => !isRecord(result) || !Array.isArray(result.tools) ? result : {
+      ...result, tools: result.tools.filter(tool => isRecord(tool) && typeof tool.name === "string" && permitted.has(tool.name)),
+    });
   }
 
   async notify(method: string, params: unknown, signal: AbortSignal): Promise<void> {

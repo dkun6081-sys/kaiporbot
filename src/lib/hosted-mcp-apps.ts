@@ -1,6 +1,8 @@
+import { GITEE_URL, isGitee } from "../../shared/gitee";
 import { Blocks, Clapperboard, CreditCard, Mail, PhoneCall, RadioTower, Smartphone, type LucideIcon } from "lucide-react";
 
 import adplugLogo from "@/assets/adplug/logo.png";
+import giteeLogo from "@/assets/gitee/gitee.svg";
 import bubblavLogo from "@/assets/bubblav/logo.png";
 import klingAiLogo from "@/assets/kling-ai/logo.png";
 import poppyLogo from "@/assets/poppy/logo.png";
@@ -181,6 +183,17 @@ export const HOSTED_MCP_APPS = [
     notice: "composioConnect.notice",
     keywords: "composio connect apps mcp oauth google sheets gmail slack github notion trello asana hubspot salesforce",
   },
+  {
+    id: "gitee",
+    label: "Gitee",
+    url: GITEE_URL,
+    key: { url: "https://gitee.com/profile/personal_access_tokens" },
+    icon: { image: giteeLogo },
+    category: "developer",
+    description: "gitee.description",
+    notice: "gitee.notice",
+    keywords: "gitee 码云 仓库 git repository repo code issues pull requests merge requests commits branches china",
+  },
   // AdPlug's single-service endpoints.
   {
     id: "adplug-google-ads",
@@ -269,6 +282,7 @@ export function hostedMcpApp(server: ServerAddress): HostedApp | undefined {
   try { address = new URL(server.url); } catch { return undefined; }
   if (address.search || address.hash || address.username || address.password) return undefined;
   return HOSTED_MCP_APPS.find((app) => {
+    if (app.id === "gitee") return isGitee(server);
     const own = new URL(app.url);
     return address.origin === own.origin && (address.pathname === own.pathname || address.pathname === `${own.pathname}/`);
   });
@@ -284,10 +298,11 @@ export function hostedServerName(app: HostedMcpApp, servers: ReadonlyArray<{ nam
 
 export const HOSTED_KEY_HEADER = "Authorization";
 
-type HostedEntry = ServerAddress & { name?: string; enabled: boolean; auth?: "signed-in" | "needs-sign-in"; headerKeys?: readonly string[] };
+type HostedEntry = ServerAddress & { keyOff?: boolean; name?: string; enabled: boolean; auth?: "signed-in" | "needs-sign-in"; headerKeys?: readonly string[] };
 
 function activeEntry(app: HostedApp, server: HostedEntry): boolean {
-  return server.enabled && ("key" in app
+  if (app.id === "gitee" && server.auth === "signed-in") return server.enabled && !server.keyOff;
+  return server.enabled && !server.keyOff && ("key" in app
     ? server.headerKeys?.some(name => name.toLowerCase() === HOSTED_KEY_HEADER.toLowerCase()) === true
     : server.auth === "signed-in");
 }

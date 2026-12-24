@@ -54,6 +54,42 @@ describe("configured bot creation", () => {
     expect(f.bodies[1]).not.toHaveProperty("toolScope");
   });
 
+  it("commits the selected MCP servers in the initial request for blank and templated drafts", async () => {
+    const blank = fixture("ask");
+    blank.draft.patch({ mcpServers: ["gitee"] });
+    await createConfiguredBot(blank.draft, blank.request, persistBotUpdate, blank.approvals);
+    expect(blank.bodies[0]).toMatchObject({ settings: { mcpServers: ["gitee"] } });
+    expect(blank.bodies[1]).toMatchObject({ mcpServers: ["gitee"] });
+
+    const templatedDraft = new BotCreationDraft({ ...EMPTY_BOT_DEFAULTS, profile: { name: "Fixture", mcpServers: ["gitee"] } }, vi.fn());
+    let bot = { ...templatedDraft.bot, id: "created", threadId: "initial", approvalMode: "ask" } as Bot;
+    const bodies: unknown[] = [];
+    const request = vi.fn(async (_path: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? "{}"));
+      bodies.push(body);
+      if (init?.method === "PATCH") bot = { ...bot, ...body };
+      return { bot };
+    }) as unknown as typeof api;
+    await createConfiguredBot(templatedDraft, request, persistBotUpdate, undefined);
+    expect(bodies[0]).toMatchObject({ settings: { mcpServers: ["gitee"] } });
+    expect(bodies[1]).toMatchObject({ mcpServers: ["gitee"] });
+  });
+
+  it("rejects a lost grant instead of announcing the new bot", async () => {
+    const f = fixture("ask");
+    f.draft.patch({ mcpServers: ["gitee"] });
+    const update: typeof persistBotUpdate = async (...args) => ({ ...await persistBotUpdate(...args), mcpServers: [] });
+    await expect(createConfiguredBot(f.draft, f.request, update, f.approvals)).rejects.toThrow("Could not confirm bot access");
+    expect(f.events).toContain("DELETE /api/bots/created");
+  });
+
+  it("does not add Gitee when the draft did not select it", async () => {
+    const f = fixture("ask");
+    await createConfiguredBot(f.draft, f.request, persistBotUpdate, f.approvals);
+    expect(f.bodies[0]).not.toHaveProperty("settings");
+    expect(f.bodies[0]).not.toHaveProperty("mcpServers");
+  });
+
   it("sends app and phone limits in the creation request, never in the later update", async () => {
     const limited = fixture("ask");
     limited.draft.patch({ connectorTools: {}, phoneApps: { calendar: "read" } });

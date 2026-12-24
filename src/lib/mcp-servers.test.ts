@@ -22,6 +22,13 @@ describe("mcpServersForBot", () => {
     expect(mcpServersForBot(all, null, "b1").map((s) => s.name)).toEqual(["notes", "linear"]);
   });
 
+  it("never inherits Gitee, including on the first switch of another service", () => {
+    const servers = [...all, { name: "work", enabled: true, hostedApp: "gitee" as const }];
+    expect(mcpServersForBot(servers, undefined, "b1").map(s => s.name)).toEqual(["notes", "linear"]);
+    expect(mcpSwitch(servers, undefined, "notes")).toEqual(["linear"]);
+    expect(mcpSwitch(servers, undefined, "work")).toEqual(["notes", "linear", "work"]);
+  });
+
   it("narrows to the bot's own names and never revives a disabled server", () => {
     expect(mcpServersForBot(all, ["linear", "off", "gone"], "b1").map((s) => s.name)).toEqual(["linear"]);
     expect(mcpServersForBot(all, [], "b1")).toEqual([]);
@@ -63,6 +70,12 @@ describe("shared MCP inventory", () => {
     pending[0]({ servers: [notes] });
     await old;
     expect(useMcpServers().servers).toEqual([changed]);
+  });
+
+  it("stores the verified hosted app identity without retaining its URL", async () => {
+    const { updateMcpServers, useMcpServers } = await import("./mcp-servers");
+    updateMcpServers([{ name: "gitee", type: "http", url: "https://api.gitee.com/mcp", enabled: true }]);
+    expect(useMcpServers().servers).toEqual([{ name: "gitee", enabled: true, hostedApp: "gitee" }]);
   });
 
   it("publishes mutation results and ignores reads started before the write", async () => {

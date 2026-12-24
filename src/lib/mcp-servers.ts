@@ -1,10 +1,14 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 import { api } from "@/state/store";
+import { isGitee } from "../../shared/gitee";
+import { hostedMcpApp, type HostedMcpAppId } from "./hosted-mcp-apps";
 
 export interface McpServerSummary {
   name: string;
   enabled: boolean;
+  hostedApp?: HostedMcpAppId;
+  keyOff?: boolean;
   /** The bot whose own server this is. */
   bot?: string;
   /** The bots it is off for, because it doesn't start for them. */
@@ -21,10 +25,13 @@ const subscribe = (listener: () => void) => {
   return () => { listeners.delete(listener); };
 };
 
-export function updateMcpServers(servers: McpServerSummary[]): void {
+export function updateMcpServers(servers: ReadonlyArray<McpServerSummary & { type?: string; url?: string }>): void {
   generation += 1;
   inflight = null;
-  cached = { servers: servers.map(({ name, enabled, bot, offFor }) => ({ name, enabled: Boolean(enabled), ...(bot ? { bot } : {}), ...(offFor?.length ? { offFor } : {}) })), error: false };
+  cached = { servers: servers.map((server) => {
+    const hosted = server.type === "http" ? hostedMcpApp(server) : undefined;
+    return { name: server.name, enabled: Boolean(server.enabled), ...(server.bot ? { bot: server.bot } : {}), ...(server.offFor?.length ? { offFor: server.offFor } : {}), ...(server.keyOff ? { keyOff: true } : {}), ...(hosted ? { hostedApp: hosted.id } : {}) };
+  }), error: false };
   for (const listener of listeners) listener();
 }
 
@@ -61,6 +68,10 @@ export function useMcpServers(here = true): { servers: McpServerSummary[] | null
   return here ? { ...current, refresh: () => loadMcpServers(true) } : { ...NONE, refresh: async () => [] };
 }
 
+export function requiresGrant(server: McpServerSummary & { type?: string; url?: string }): boolean {
+  return server.hostedApp === "gitee" || isGitee(server);
+}
+
 /** The servers a bot can be given: every bot's, and its own. */
 export function mcpServersOfBot(all: McpServerSummary[], botId: string): McpServerSummary[] {
   return all.filter((server) => !server.bot || server.bot === botId);
@@ -68,12 +79,12 @@ export function mcpServersOfBot(all: McpServerSummary[], botId: string): McpServ
 
 export function mcpServersForBot(all: McpServerSummary[], own: string[] | null | undefined, botId: string): McpServerSummary[] {
   const enabled = mcpServersOfBot(all, botId).filter((server) => server.enabled);
-  if (own == null) return enabled;
+  if (own == null) return enabled.filter(server => !requiresGrant(server));
   return enabled.filter((server) => own.includes(server.name));
 }
 
-/** The explicit list after flipping `name`. An absent list means every enabled server, so the first flip starts from those. */
+/** The explicit list after flipping `name`. An absent list means every ordinary enabled server, so the first flip starts from those. */
 export function mcpSwitch(servers: McpServerSummary[], own: string[] | null | undefined, name: string): string[] {
-  const current = own == null ? servers.filter((server) => server.enabled).map((server) => server.name) : own;
+  const current = own == null ? servers.filter((server) => server.enabled && !requiresGrant(server)).map((server) => server.name) : own;
   return current.includes(name) ? current.filter((item) => item !== name) : [...current, name];
 }

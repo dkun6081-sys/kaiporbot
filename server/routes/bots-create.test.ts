@@ -97,6 +97,16 @@ describe("where a new bot works", () => {
 describe("a new bot's MCP servers", () => {
   const names = (count: number) => Array.from({ length: count }, (_, i) => `server${i}`);
 
+  it("persists only the MCP servers explicitly selected for each new bot", async () => {
+    const fx = fixture();
+    const selected = await fx.create({ name: "Ada", useDefaults: false, settings: { mcpServers: ["gitee"] } });
+    const unselected = await fx.create({ name: "Bea", useDefaults: false, settings: { mcpServers: [] } });
+    expect(selected.mcpServers).toEqual(["gitee"]);
+    expect(fx.store.bot(selected.id)?.mcpServers).toEqual(["gitee"]);
+    expect(unselected.mcpServers).toEqual([]);
+    expect(fx.store.bot(unselected.id)?.mcpServers).toEqual([]);
+  });
+
   it("keeps more than 20, up to as many as the install holds", async () => {
     const fx = fixture({ newBotComputer: () => "local" });
     expect((await fx.create({ name: "Ada", useDefaults: false, settings: { mcpServers: names(30) } })).mcpServers).toHaveLength(30);

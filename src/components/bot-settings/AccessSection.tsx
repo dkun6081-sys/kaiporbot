@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { browserUnavailableReason } from "@/lib/feature-flags";
 import { ChevronDown, ChevronRight, FolderOpen, Plus } from "lucide-react";
 
@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { mcpServersForBot, mcpServersOfBot, mcpSwitch, useMcpServers } from "@/lib/mcp-servers";
+import { HOSTED_MCP_APPS } from "@/lib/hosted-mcp-apps";
 import { instanceSupportsLocalComputer, localComputerDisabledReason, localComputerSelectable } from "@/lib/local-computer";
 import { placeBlocked, placeFacts, placeHasIssue, placeViewFor, usePlaceSeat, type PlaceSeat } from "@/lib/place-view";
 import { shortPath } from "@/lib/short-path";
@@ -17,6 +18,7 @@ import { useDesktopCapabilities } from "../DesktopCapabilities";
 import { CloudBackendPicker } from "../CloudBackendPicker";
 import { placeManagedBy, worksOnChoices, WorksOnGrid, worksOnHintKey, worksOnSelected, type WorksOnMode } from "../WorksOnGrid";
 import { Switch } from "../SettingsPrimitives";
+import { HostedMcpIcon } from "../HostedMcpIcon";
 import { PrivateDesktopFolders } from "./PrivateDesktopFolders";
 import { KeepDesktopRunning } from "./KeepDesktopRunning";
 import { PhoneAppsCard } from "./PhoneAppsCard";
@@ -133,13 +135,17 @@ export function WorkingFolder({ bot }: { bot: Bot }) {
   );
 }
 
+const DraftConnection = lazy(async () => ({ default: (await import("../McpServersPanel")).McpServersPanel }));
+
 /**
- * Absent list = all enabled; the first flip writes an explicit list so servers added later never silently reach this
+ * Absent list = all ordinary enabled servers; the first flip writes an explicit list so servers added later never silently reach this
  * bot.
  */
 export function McpServersCard({ bot, patch }: { bot: Bot; patch: (patch: { mcpServers: string[] | null }) => void }) {
   const dispatch = useStoreDispatch();
-  const { servers: all, error, refresh } = useMcpServers();
+  const { draft } = useBotEditor();
+  const [connecting, setConnecting] = useState(false);
+  const { servers: all, error, refresh } = useMcpServers(!isPlaceId(bot.id));
   const servers = all ? mcpServersOfBot(all, bot.id) : null;
   const mounted = new Set((servers ? mcpServersForBot(servers, bot.mcpServers, bot.id) : []).map((server) => server.name));
   const usesAll = bot.mcpServers == null;
@@ -175,23 +181,39 @@ export function McpServersCard({ bot, patch }: { bot: Bot; patch: (patch: { mcpS
         <div className="mt-3 rounded-lg bg-inset px-3 py-2 text-[12px] text-ink-secondary">{t("botAccess.mcpEmpty")}</div>
       ) : (
         <div className="mt-3 divide-y divide-hairline/40 overflow-hidden rounded-lg border border-hairline/40">
-          {servers.map((server) => (
-            <div key={server.name} className="flex items-center justify-between gap-3 px-3 py-2">
-              <div className="min-w-0 flex-1">
-                <div className="truncate font-mono text-[13px] text-ink">{server.name}</div>
-                {!server.enabled && <div className="text-[12px] text-ink-secondary">{t("botAccess.mcpDisabled")}</div>}
-                {server.enabled && server.offFor?.includes(bot.id) && <div className="text-[12px] text-ink-secondary">{t("mcp.offFor", { bots: bot.name })}</div>}
+          {servers.map((server) => {
+            const hosted = HOSTED_MCP_APPS.find((app) => app.id === server.hostedApp);
+            const label = !hosted ? server.name : hosted.id === server.name ? hosted.label : `${hosted.label} (${server.name})`;
+            const unavailable = error || !server.enabled || server.keyOff || server.offFor?.includes(bot.id);
+            return <div key={server.name} className="flex items-center justify-between gap-3 px-3 py-2">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                {hosted && <HostedMcpIcon app={hosted} />}
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[13px] text-ink">{label}</div>
+                  {!server.enabled && <div className="text-[12px] text-ink-secondary">{t("botAccess.mcpDisabled")}</div>}
+                  {server.enabled && server.offFor?.includes(bot.id) && <div className="text-[12px] text-ink-secondary">{t("mcp.offFor", { bots: bot.name })}</div>}
+                </div>
+                {hosted && <span className="shrink-0 rounded-full bg-raised px-2 py-0.5 text-[11px] text-ink-secondary">{t(unavailable ? "hostedMcp.unavailable" : mounted.has(server.name) ? "botAccess.mcpAllowed" : "botAccess.mcpNotAllowed")}</span>}
               </div>
               <Switch
                 checked={mounted.has(server.name)}
-                disabled={!server.enabled || error}
-                aria-label={t("botAccess.mcpAllow", { name: server.name })}
+                disabled={!server.enabled || error || (!!unavailable && !mounted.has(server.name))}
+                aria-label={t("botAccess.mcpAllow", { name: label })}
                 onClick={() => toggle(server.name)}
                 className="disabled:cursor-not-allowed"
               />
-            </div>
-          ))}
+            </div>;
+          })}
         </div>
+      )}
+      {servers?.some(s => s.hostedApp === "gitee") && <p className="mt-2 text-[12px] text-ink-secondary">{t("gitee.notInherited")}</p>}
+      {draft && servers && !error && !isPlaceId(bot.id) && (connecting || !servers.some(s => s.hostedApp === "gitee" && s.enabled)) && (
+        connecting ? <Suspense fallback={<p>{t("common.checking")}</p>}>
+          <DraftConnection hostedCards={{ shown: id => id === "gitee", onConnections: () => {}, draft: { id: "gitee", connected: name => {
+            if (!bot.mcpServers?.includes(name)) toggle(name);
+            setConnecting(false);
+          } } }} />
+        </Suspense> : <button type="button" className="mt-2 rounded-full bg-control px-3 py-2 text-[13px] text-ink" onClick={() => setConnecting(true)}>{t("gitee.connectDraft")}</button>
       )}
       <ToolBudgetLine botId={bot.id} busy={!!bot.busy} />
       <div className="mt-3 flex items-center gap-2">
