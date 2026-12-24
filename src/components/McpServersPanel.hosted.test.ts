@@ -11,18 +11,20 @@ const fixture = vi.hoisted(() => ({
   runMcpSignIn: vi.fn(),
   openBotSettings: vi.fn(),
   dispatch: vi.fn(),
+  flush: vi.fn(),
   store: { config: null as unknown, bots: [] as unknown[] },
 }));
+vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 vi.mock("@/state/store", () => ({
   api: fixture.api,
-  useStore: () => ({ state: fixture.store, dispatch: fixture.dispatch }),
+  useStore: () => ({ state: fixture.store, dispatch: fixture.dispatch, flushBotPatches: fixture.flush }),
 }));
 vi.mock("@/lib/mcp-sign-in", async (original) => ({
   ...(await original<typeof import("@/lib/mcp-sign-in")>()),
   runMcpSignIn: fixture.runMcpSignIn,
 }));
 vi.mock("@/lib/app-links", () => ({ openExternalLink: vi.fn(async () => {}) }));
-vi.mock("@/lib/mcp-servers", () => ({ updateMcpServers: vi.fn() }));
+vi.mock("@/lib/mcp-servers", async (original) => ({ ...(await original<typeof import("@/lib/mcp-servers")>()), updateMcpServers: vi.fn() }));
 vi.mock("./bot-panel/panel-link", () => ({ openBotSettings: fixture.openBotSettings }));
 
 import { openExternalLink } from "@/lib/app-links";
@@ -46,11 +48,11 @@ const calls = (method: string) => fixture.api.mock.calls.filter(([, init]) => (i
 
 const added = () => calls("POST").filter(([path]) => path === "/api/mcp/servers").map(([, body]) => body);
 
-async function mount() {
+async function mount(draft?: { id: "gitee"; connected(name: string): void }) {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  const Cards = () => McpServersPanel({ hostedCards: { shown, onConnections: () => {}, ...(own ? { ownServers: own } : {}) } });
+  const Cards = () => McpServersPanel({ hostedCards: { shown, draft, onConnections: () => {}, ...(own ? { ownServers: own } : {}) } });
   await act(async () => root.render(createElement(Cards)));
   await settle();
 }
@@ -66,7 +68,7 @@ beforeEach(() => {
   fixture.runMcpSignIn.mockResolvedValue({ phase: "succeeded", flowId: "00000000-0000-4000-8000-000000000000", authorizationUrl: null });
   fixture.api.mockImplementation((path: string, init?: RequestInit) => {
     const body = init?.body ? JSON.parse(init.body as string) : undefined;
-    if (path === "/api/mcp/servers" && !init?.method) return Promise.resolve({ servers: structuredClone(servers) });
+    if (path === "/api/mcp/servers" && !init?.method) return Promise.resolve({ giteeTokenStorage: true, servers: structuredClone(servers) });
     // Like the real server, every answer is a fresh copy, and a listing names its headers without their values.
     const saved = ({ headers, ...entry }: { headers?: Record<string, string> } & Record<string, unknown>) => ({ ...entry, headerKeys: Object.keys(headers ?? {}).sort() });
     if (path === "/api/mcp/servers" && init?.method === "POST") {
@@ -163,6 +165,18 @@ describe.each(HOSTED_MCP_APPS.filter((app) => !("key" in app)))("The $label card
     });
   });
 
+  it("shows connected service state separately from each bot's access", async () => {
+    servers = [listing(app, { enabled: true, auth: "signed-in" })];
+    fixture.store.bots = [
+      { id: "atlas", name: "Atlas", hidden: false, mcpServers: [app.id] },
+      { id: "beacon", name: "Beacon", hidden: false, mcpServers: [] },
+    ];
+    await mount();
+    expect(card(app).querySelector("[data-hosted-connection-state]")?.textContent).toContain("Service connected");
+    expect(card(app).querySelector("summary")?.textContent).toBe("Add or manage bots");
+    expect([...card(app).querySelectorAll('[role="switch"]')].map(el => el.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+  });
+
   it("adds the server at its official address without testing it first, then signs in", async () => {
     await mount();
     await connect();
@@ -216,7 +230,9 @@ describe.each(HOSTED_MCP_APPS.filter((app) => !("key" in app)))("The $label card
   it("opens each visible bot's Access settings on its MCP page from Bot access", async () => {
     await mount();
     const buttons = [...card(app).querySelectorAll("details button")];
-    expect(buttons.map((element) => element.textContent)).toEqual(["Manage Atlas’s access"]);
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]?.textContent).toContain("Manage Atlas’s access");
+    expect(buttons[0]?.textContent).not.toContain("Authorized");
     await act(async () => (buttons[0] as HTMLButtonElement).click());
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "togglePlugins", open: false });
     expect(fixture.openBotSettings).toHaveBeenCalledWith(fixture.dispatch, "access", { botId: "atlas", page: "mcp" });
@@ -242,6 +258,81 @@ describe.each(HOSTED_MCP_APPS.filter((app) => "key" in app))("The $label key car
     await typeKey(value);
     await act(async () => button(app, "Connect").click());
     await settle();
+  }
+
+  it("shows service connection separately from bot access", async () => {
+    servers = [listing(app, { enabled: true, auth: "signed-in", headerKeys: ["Authorization"] })];
+    fixture.store.bots = [
+      { id: "atlas", name: "Atlas", hidden: false, mcpServers: [app.id] },
+      { id: "beacon", name: "Beacon", hidden: false, mcpServers: [] },
+    ];
+    await mount();
+    expect(card(app).querySelector("[data-hosted-connection-state]")?.textContent).toContain(app.id === "gitee" ? "Account saved" : "Service connected");
+    expect(card(app).querySelector("summary")?.textContent).toBe("Add or manage bots");
+    expect([...card(app).querySelectorAll('[role="switch"]')].map(el => el.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+  });
+
+  if (app.id === "gitee") {
+    it("does not solicit a token without encrypted storage", async () => {
+      fixture.api.mockResolvedValueOnce({ servers: [], giteeTokenStorage: false });
+      await mount();
+      expect(keyField()).toBeNull();
+      expect(button(app, "Connect").disabled).toBe(true);
+      expect(card(app).textContent).toContain("Secure storage unavailable");
+    });
+
+    it("reports a failed test in Chinese and removes the connected check", async () => {
+      setLocale("zh");
+      servers = [listing(app, { enabled: true, auth: "signed-in" })];
+      await mount();
+      expect(card(app).querySelector('[aria-label="已连接"]')).toBeNull();
+      await act(async () => button(app, "测试连接").click());
+      await act(async () => testRequest!.resolve({ ok: false, reason: "keys", error: "do not echo" }));
+      expect(card(app).textContent).toContain("Gitee 拒绝访问");
+      expect(card(app).textContent).not.toContain("do not echo");
+      expect(card(app).querySelector<HTMLButtonElement>('[role="switch"]')?.disabled).toBe(true);
+      await act(async () => button(app, "测试连接").click());
+      await act(async () => testRequest!.resolve({ ok: true, tools: [{ name: "list_user_repos" }] }));
+      expect(card(app).querySelector('[aria-label="已连接"]')).not.toBeNull();
+      expect(card(app).querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it("explicitly enables reviewed writes and excludes destructive tools", async () => {
+      await mount();
+      await act(async () => card(app).querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+      await connectWith("fixture");
+      const selected = added()[0].headers["X-MCP-Enabled-Tools"].split(",");
+      expect(selected).toContain("create_issue");
+      expect(selected).not.toContain("merge_pull");
+    });
+
+    it("uses the saved connection to add one bot and waits for the saved selection", async () => {
+      servers = [listing(app, { enabled: true, headerKeys: ["Authorization"], name: "work" })];
+      fixture.store.bots = [{ id: "b", name: "Bee", mcpServers: ["notes"] }];
+      fixture.flush.mockResolvedValueOnce({ id: "b", mcpServers: ["notes", "work"] });
+      await mount();
+      expect(card(app).querySelector("img")).not.toBeNull();
+      expect(keyField()).toBeNull();
+      await act(async () => card(app).querySelector<HTMLButtonElement>('[role="switch"]')!.click());
+      expect(fixture.dispatch).toHaveBeenCalledWith({ type: "updateBot", botId: "b", patch: { mcpServers: ["notes", "work"] } });
+      expect(fixture.flush).toHaveBeenCalledWith("b");
+      expect(card(app).querySelector('[role="alert"]')).toBeNull();
+      expect(added()).toEqual([]);
+    });
+
+    it("does not pass a disabled or empty connection to the draft, then returns the real name", async () => {
+      const connected = vi.fn();
+      servers = [listing(app, { name: "gitee-2" })];
+      await mount({ id: "gitee", connected });
+      await connectWith("fixture");
+      await act(async () => testRequest!.resolve({ ok: true, tools: [] }));
+      expect(connected).not.toHaveBeenCalled();
+      expect(calls("PATCH")).toEqual([]);
+      expect(card(app).textContent).toContain("No usable tools");
+      await connectWith("replacement");
+      await act(async () => testRequest!.resolve({ ok: true, tools: [{ name: "list_user_repos" }] }));
+      expect(connected).toHaveBeenCalledWith("gitee-2");
+    });
   }
 
   it("keeps Connect off until a key is typed", async () => {
@@ -272,7 +363,7 @@ describe.each(HOSTED_MCP_APPS.filter((app) => "key" in app))("The $label key car
     await connectWith("sk-wrong");
     await act(async () => testRequest!.resolve({ ok: false, reason: "keys", error: "The server didn't accept the keys (HTTP 401). Check the header values." }));
     await settle();
-    expect(card(app).querySelector('[role="alert"]')?.textContent).toBe(`${app.label} didn’t accept that key. Check it and connect again.`);
+    expect(card(app).querySelector('[role="alert"]')?.textContent).toBe(app.id === "gitee" ? "Gitee refused access. Check the token and repository permissions." : `${app.label} didn’t accept that key. Check it and connect again.`);
     expect(calls("PATCH")).toEqual([]);
     expect(card(app).querySelector('[aria-label="Connected"]')).toBeNull();
   });
@@ -282,7 +373,7 @@ describe.each(HOSTED_MCP_APPS.filter((app) => "key" in app))("The $label key car
     await connectWith("sk-live");
     await act(async () => testRequest!.resolve({ ok: false, reason: "timeout", error: "The server did not answer in time." }));
     await settle();
-    expect(card(app).querySelector('[role="alert"]')?.textContent).toBe(`${app.label}’s tools could not be loaded with that key: The server did not answer in time. Connect again to retry.`);
+    expect(card(app).querySelector('[role="alert"]')?.textContent).toBe(app.id === "gitee" ? "Could not reach Gitee. Check your network and retry." : `${app.label}’s tools could not be loaded with that key: The server did not answer in time. Connect again to retry.`);
     expect(calls("PATCH")).toEqual([]);
   });
 
@@ -297,7 +388,8 @@ describe.each(HOSTED_MCP_APPS.filter((app) => "key" in app))("The $label key car
   it("deletes the server, and with it the key, on Disconnect", async () => {
     servers = [listing(app, { enabled: true, headerKeys: ["Authorization"] })];
     await mount();
-    expect(card(app).querySelector('[aria-label="Connected"]')).not.toBeNull();
+    if (app.id === "gitee") expect(card(app).textContent).toContain("Account saved");
+    else expect(card(app).querySelector('[aria-label="Connected"]')).not.toBeNull();
     await act(async () => button(app, "Disconnect").click());
     await settle();
     expect(calls("DELETE")).toEqual([[`/api/mcp/servers/${app.id}`, undefined]]);

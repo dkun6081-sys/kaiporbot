@@ -63,12 +63,24 @@ describe("hosted MCP apps", () => {
     expect(connectedWith(app, { enabled: true, headerKeys: [] })).toBe(false);
     expect(connectedWith(app, { enabled: true, headerKeys: ["X-Api-Key"] })).toBe(false);
     expect(connectedWith(app, { enabled: false, headerKeys: ["Authorization"] })).toBe(false);
-    expect(connectedWith(app, { enabled: true, auth: "signed-in" })).toBe(false);
+    expect(connectedWith(app, { enabled: true, auth: "signed-in" })).toBe(app.id === "gitee");
   });
 
   it("takes a pasted key exactly for the services with no browser sign-in, each with an https page to make one", () => {
-    expect(HOSTED_MCP_APPS.filter((app) => "key" in app).map((app) => app.id)).toEqual(["vapi", "telnyx"]);
+    expect(HOSTED_MCP_APPS.filter((app) => "key" in app).map((app) => app.id)).toEqual(["vapi", "telnyx", "gitee"]);
     for (const app of HOSTED_MCP_APPS) if ("key" in app) expect(app.key.url).toMatch(/^https:\/\//);
+  });
+
+  it("offers Gitee through its MCP endpoint and a personal access token", () => {
+    const app = HOSTED_MCP_APPS.find((candidate) => candidate.id === "gitee")!;
+    expect(app).toMatchObject({
+      label: "Gitee",
+      url: "https://api.gitee.com/mcp",
+      key: { url: "https://gitee.com/profile/personal_access_tokens" },
+      category: "developer",
+      description: "gitee.description",
+      notice: "gitee.notice",
+    });
   });
 
   it("offers the person's own Composio account as one MCP server, apart from the built-in bridge", () => {

@@ -1,3 +1,4 @@
+import { isGitee } from "../../shared/gitee.ts";
 import { userError, userErrorFields } from "../user-errors.ts";
 import { hostedWorkspaceConfiguration } from "../enterprise.ts";
 import { runsElsewhere, type McpConfig, type McpConfigDeps, type McpConfigResult } from "../host/mcp-config.ts";
@@ -13,7 +14,7 @@ import { PASS, type RouteHandler } from "./table.ts";
 import type { json } from "../harness/http.ts";
 import { sessionMember } from "./team-phone.ts";
 
-type ListedMcpServer = { name: string; enabled: boolean; bot?: string; offFor?: readonly string[] };
+type ListedMcpServer = { type?: string; url?: string; name: string; enabled: boolean; bot?: string; offFor?: readonly string[] };
 
 // Security: built field by field, never spread. The settings list carries commands, arguments and addresses that can
 // hold secrets, so phones get this, or pairedDeviceList, instead.
@@ -21,7 +22,7 @@ function botMcpServers(listed: readonly ListedMcpServer[], bot: { id: string; mc
   return listed.filter((server) => mcpServerServes(server, bot.id)).map((server) => ({
     name: server.name,
     enabled: server.enabled,
-    on: server.enabled && (!bot.mcpServers || bot.mcpServers.includes(server.name)),
+    on: server.enabled && (bot.mcpServers ? bot.mcpServers.includes(server.name) : !isGitee(server)),
     ...(server.offFor?.includes(bot.id) ? { offFor: true as const } : {}),
   }));
 }

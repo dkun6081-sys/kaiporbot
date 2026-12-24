@@ -72,6 +72,8 @@ export class McpOAuthStore {
     return this.backing.lock;
   }
 
+  get encrypted(): boolean { return this.backing.sealed === true && !this.backing.lock; }
+
   get(name: string, url: string): McpOAuthRecord | undefined {
     const record = this.read().servers[name];
     return record && record.url === url ? record : undefined;

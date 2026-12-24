@@ -16,6 +16,13 @@ describe("isolated creation draft", () => {
     expect([draft.bot.connectorTools, draft.bot.phoneApps]).toEqual([undefined, undefined]);
     expect(draft.export().profile).toEqual({ connectorTools: null, phoneApps: null });
   });
+  it("keeps a selected MCP server in the exported creation profile", () => {
+    const draft = new BotCreationDraft(EMPTY_BOT_DEFAULTS, vi.fn());
+    draft.patch({ mcpServers: ["gitee"] });
+    expect(draft.bot.mcpServers).toEqual(["gitee"]);
+    expect(draft.export().profile.mcpServers).toEqual(["gitee"]);
+  });
+
   it("keeps profile, memory and routine edits local until commitment", async () => {
     const network = vi.fn();
     const draft = new BotCreationDraft(EMPTY_BOT_DEFAULTS, vi.fn(), network as typeof api);

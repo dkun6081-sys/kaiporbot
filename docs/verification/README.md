@@ -159,6 +159,10 @@ The [MCP sign-in fixture](mcp-sign-in.md) checks remote sign-in, callback URL
 paste-back, MCP tools and logout cancellation through the real settings panel
 and a synthetic OAuth provider in a disposable workspace.
 
+The [app-market connector onboarding checklist](app-market-connectors.md) defines the
+connection, bot access, brand asset and isolated regression evidence required
+for every new app, across connected-app, hosted MCP and first-party adapters.
+
 The [Whop fixture](whop.md) checks its one-click setup, cancellation, denied
 consent, discovery failures, reconnect and disconnect using that same registry
 and a synthetic provider, without accessing a real Whop account.

@@ -281,6 +281,8 @@ export class McpOAuthManager {
   }
 
   /** Why no sign-in can be kept now (the desktop app could not read its saved keys, or its sign-ins), or null. */
+  get encryptedSignIns(): boolean { return this.store.encrypted; }
+
   get signInsLock(): SignInLock | null { return this.store.lock; }
 
   authState(name: string, url: string): McpAuthState {

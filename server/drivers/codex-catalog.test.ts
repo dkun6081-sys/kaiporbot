@@ -102,9 +102,10 @@ describe("readCodexModelCatalog", () => {
     );
   });
 
-  it("lists GPT-6.2 Astra and Sol first when the static cloud fallback is used", async () => {
+  it("lists GPT-6.3 Astra, GPT-6.2 Astra and Sol first when the static cloud fallback is used", async () => {
     const catalog = await readCodexModelCatalog({ HOME: join(tmpdir(), "omb-codex-missing-home") });
-    expect(catalog.options.slice(0, 2)).toEqual([
+    expect(catalog.options.slice(0, 3)).toEqual([
+      { id: "gpt-6.3-astra", label: "GPT-6.3 Astra (availability unverified)" },
       { id: "gpt-6.2-astra", label: "GPT-6.2 Astra (availability unverified)" },
       { id: "gpt-6.2-sol", label: "GPT-6.2 Sol (availability unverified)" },
     ]);

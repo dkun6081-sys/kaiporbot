@@ -1,3 +1,4 @@
+import { isGitee, giteeTools } from "../shared/gitee.ts";
 import { APP_EXTENSION_KEY } from "../shared/app.ts";
 import { redactSecretsInText } from "../shared/redact.ts";
 import { augmentedPath } from "./env-path.ts";
@@ -237,6 +238,18 @@ async function probeRemoteMcpServer(
     const result = await client.request("tools/list", {}, combined);
     const tools = result && typeof result === "object" ? (result as { tools?: unknown }).tools : undefined;
     if (!Array.isArray(tools)) return { ok: false, error: "The server did not return a valid MCP tools list." };
+    if (isGitee(server)) {
+      const allowed = new Set(giteeTools(server.headers));
+      const visible = tools.filter(tool => typeof tool?.name === "string" && allowed.has(tool.name));
+      if (!visible.length) return { ok: false, error: "Gitee returned no permitted tools." };
+      if (options.tryReadOnlyTool) {
+        if (!visible.some(tool => tool.name === "list_user_repos")) return { ok: false, error: "Gitee repository listing is unavailable." };
+        const reply = await client.request("tools/call", { name: "list_user_repos", arguments: { page: 1, per_page: 1 } }, combined) as { isError?: boolean; content?: unknown[] } | null;
+        if (reply?.isError || !Array.isArray(reply?.content) || !reply.content.length) return { ok: false, error: "Gitee could not list repositories. Check repository access." };
+      }
+      observeProbe(options, visible, client.extensions ?? "unknown");
+      return { ok: true, ...publicTools(visible, server.headers) };
+    }
     observeProbe(options, tools, client.extensions ?? "unknown");
     if (!sendsCredentials(server) && await callsNeedSignIn(client, server.url, tools, combined, options.tryReadOnlyTool === true)) {
       return { ok: false, auth: "required", error: SIGN_IN_REQUIRED };

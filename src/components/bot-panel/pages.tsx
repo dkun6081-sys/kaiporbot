@@ -1,3 +1,5 @@
+import { HOSTED_MCP_APPS } from "@/lib/hosted-mcp-apps";
+import { HostedMcpIcon } from "../HostedMcpIcon";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { FolderOpen, Plus, Server, Users } from "lucide-react";
 
@@ -68,7 +70,7 @@ export function AppsPage({ bot, derived }: PageContext) {
       ? t("common.checking")
       : apps.phase === "unknown"
         ? t("botSettings.simple.appsUnknown")
-        : apps.apps.length === 0
+        : apps.apps.length === 0 && !servers.some(s => s.hostedApp)
           ? t("botSettings.simple.appsNone")
           : null;
 
@@ -94,23 +96,26 @@ export function AppsPage({ bot, derived }: PageContext) {
       {(servers.length > 0 || mcpError) && (
         <Card label={t("connectors.tab.mcp")}>
           {mcpError && <NoteRow>{t("botAccess.mcpRefreshError")}</NoteRow>}
-          {servers.map((server) => (
-            <div key={server.name} data-simple-mcp={server.name} className={rowCls}>
-              <RowIcon icon={Server} />
+          {servers.map((server) => {
+            const app = HOSTED_MCP_APPS.find(item => item.id === server.hostedApp);
+            const title = !app ? server.name : server.name === app.id ? app.label : `${app.label} (${server.name})`;
+            const hint = mcpError || server.keyOff ? t("hostedMcp.unavailable") : app ? t(mounted.has(server.name) ? "botAccess.mcpAllowed" : "botAccess.mcpNotAllowed") : undefined;
+            return <div key={server.name} data-simple-mcp={server.name} className={rowCls}>
+              {app ? <HostedMcpIcon app={app} /> : <RowIcon icon={Server} />}
               <RowText
-                title={<span className="block truncate">{server.name}</span>}
-                hint={!server.enabled ? t("botAccess.mcpDisabled") : server.offFor?.includes(bot.id) ? t("mcp.offFor", { bots: bot.name }) : undefined}
+                title={<span className="block truncate">{title}</span>}
+                hint={!server.enabled ? t("botAccess.mcpDisabled") : server.offFor?.includes(bot.id) ? t("mcp.offFor", { bots: bot.name }) : hint}
               />
               <BotSwitch
                 color={bot.color}
                 checked={mounted.has(server.name)}
-                aria-label={t("botSettings.simple.appToggle", { name: bot.name, app: server.name })}
-                disabled={!server.enabled || Boolean(bot.busy) || mcpError}
+                aria-label={t("botSettings.simple.appToggle", { name: bot.name, app: title })}
+                disabled={!server.enabled || Boolean(bot.busy) || mcpError || (!!server.keyOff && !mounted.has(server.name))}
                 onClick={() => toggleServer(server.name)}
                 className="disabled:cursor-not-allowed"
               />
-            </div>
-          ))}
+            </div>;
+          })}
         </Card>
       )}
       {!placed && <Card>

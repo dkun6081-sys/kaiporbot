@@ -1,3 +1,4 @@
+import { isGitee, giteeHeaders } from "../../shared/gitee.ts";
 import { userError, type UserError } from "../user-errors.ts";
 import { withMcpSignIn, type McpOAuthManager } from "../mcp-oauth.ts";
 import { brokeredServer, type BrokerPath } from "../bot-box/broker-probe.ts";
@@ -139,6 +140,31 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
     return refusal ? { status: 403, error: refusal, code: "managed_policy" } : null;
   };
 
+  const giteeAuth = (server: StoredMcpServer) => isRemoteMcpServer(server) && isGitee(server)
+    ? Object.entries(server.headers).filter(([key, value]) => key.toLowerCase() === "authorization" && !!value) : [];
+  const isGiteeVault = (auth: [string, string][]) => auth.length === 1 && /^Bearer vault:(?:[a-f0-9-]{36}|linked-[a-f0-9]{32})$/.test(auth[0]![1]);
+  const locked = (): McpConfigRefusal => ({ status: 409, ...userError("serverError.mcp.signInsLocked") });
+  // Never pass a pasted Gitee PAT to config.json. A vault pointer is already protected separately.
+  const keep = (name: string, server: StoredMcpServer, keys: readonly string[] | undefined,
+    persist: (clean: StoredMcpServer) => void): McpConfigRefusal | null => {
+    const auth = giteeAuth(server);
+    if (!auth.length || isGiteeVault(auth)) {
+      if (keys) deps.keys?.grant(name, keys);
+      persist(server);
+      return null;
+    }
+    if (!mcpOAuth.encryptedSignIns || !isRemoteMcpServer(server)) return locked();
+    const token = auth.length === 1 && /^Bearer ([^\s]+)$/i.exec(auth[0]![1])?.[1];
+    if (!token || server.enabled || server.oauth || server.runsOn) return { status: 400, error: "Connect Gitee from Apps first." };
+    const headers = Object.fromEntries(Object.entries(server.headers).filter(([k]) => k.toLowerCase() !== "authorization"));
+    persist({ ...server, headers });
+    try {
+      mcpOAuth.adopt(name, server.url, { url: server.url, state: "signed-in", tokens: { access: token } }, () => true);
+      if (mcpOAuth.authState(name, server.url) !== "signed-in") return locked();
+    } catch { return locked(); }
+    return null;
+  };
+
   return {
     busy: mcpConfigBusy,
     add: (name, server, keys) => write(() => {
@@ -148,9 +174,11 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
       if (limit) return { status: 400, error: limit };
       const refusal = refused(name, server);
       if (refusal) return refusal;
-      if (keys) deps.keys?.grant(name, keys);
-      persistMcpServers({ ...current, [name]: server });
-      deps.teamConnections.serverAdded?.(name, server);
+      const rejection = keep(name, server, keys, clean => {
+        persistMcpServers({ ...current, [name]: clean });
+        deps.teamConnections.serverAdded?.(name, clean);
+      });
+      if (rejection) return rejection;
       appCatalog?.serverChanged(name);
       health?.changed(name);
       deps.connectionsChanged?.("added");
@@ -162,6 +190,7 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
       const { servers } = request;
       const current = cfg.mcpServers ?? {};
       const names = Object.keys(servers);
+      if (Object.values(servers).some(server => giteeAuth(server).length)) return { status: 400, error: "Connect Gitee from Apps first." };
       const taken = names.filter((name) => Object.hasOwn(current, name));
       if (taken.length) {
         return { status: 409, error: `Already added: ${taken.join(", ")}. Remove or rename ${taken.length === 1 ? "it" : "them"} first.` };
@@ -187,8 +216,8 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
       }
       const refusal = refused(name, server);
       if (refusal) return refusal;
-      if (keys) deps.keys?.grant(name, keys);
-      persistMcpServers({ ...found.current, [name]: server });
+      const rejection = keep(name, server, keys, clean => persistMcpServers({ ...found.current, [name]: clean }));
+      if (rejection) return rejection;
       appCatalog?.forgetServer(name);
       appCatalog?.serverChanged(name);
       health?.changed(name);
@@ -198,8 +227,9 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
       // ...and to one sign-in app with its scopes; a new secret for the same app keeps it.
       const app = (entry: StoredMcpServer) => isRemoteMcpServer(entry) && entry.oauth
         ? JSON.stringify([entry.oauth.clientId, entry.oauth.scopes ?? []]) : null;
-      if (before !== after || app(found.existing) !== app(server)
-        || (after && mcpOAuth.authState(name, after) === "needs-sign-in")) mcpOAuth.forget(name);
+      const auth = giteeAuth(server);
+      if (isGiteeVault(auth) || (!auth.length && (before !== after || app(found.existing) !== app(server)
+        || (after && mcpOAuth.authState(name, after) === "needs-sign-in")))) mcpOAuth.forget(name);
       return saved(200);
     }),
     setEnabled: (name, enabled) => write(() => {
@@ -264,6 +294,7 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
         } else if (!personal && isRemoteMcpServer(target)) {
           target = { ...target, headers: { ...target.headers, ...postizKeyHeaders(cfg.postiz, name, target) } };
         }
+        if (isRemoteMcpServer(target) && isGitee(target)) target = { ...target, headers: giteeHeaders(target.headers) };
         // Plain servers keep probing as they are saved; the app catalog is keyed by what actually runs.
         let cataloged: StoredMcpServer = parsed.server;
         if (!personal && deps.keys) {

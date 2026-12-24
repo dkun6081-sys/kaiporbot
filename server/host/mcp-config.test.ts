@@ -1,4 +1,5 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { existsSync, readFileSync, statSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -73,6 +74,45 @@ describe("an MCP server's key kept in the Vault", () => {
     expect(grant).toHaveBeenCalledWith("keyed", ["99999999-9999-4999-8999-999999999999"]);
     expect("body" in config.remove("keyed")).toBe(true);
     expect(forgetServer).toHaveBeenCalledWith("keyed");
+  });
+});
+
+describe("Gitee token storage", () => {
+  const url = "https://api.gitee.com/mcp";
+  const entry = { type: "http" as const, url, headers: { Authorization: "Bearer fixture-only-gitee" }, enabled: false };
+  it.each(["plain", "locked"] as const)("does not save an unprotected token (%s)", async kind => {
+    const dir = mkdtempSync(join(tmpdir(), "gitee-key-"));
+    try {
+      const file = join(dir, "sign-in.json");
+      const { config, cfg } = fixture({ mcpOAuth: new McpOAuthManager({ file, seal: { kind } }) });
+      expect(config.add("work", entry).status).toBe(409);
+      expect((await config.addMany(async () => ({ servers: { work: entry } }))).status).toBe(400);
+      expect(cfg.mcpServers).toEqual({});
+      expect(existsSync(file)).toBe(false);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it("uses the encrypted sign-in store, survives restart, and forgets on disconnect", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "gitee-sealed-"));
+    try {
+      const file = join(dir, "sign-in.json"), seal = { kind: "sealed" as const, key: randomBytes(32) };
+      const mcpOAuth = new McpOAuthManager({ file, seal });
+      const { config, cfg } = fixture({ mcpOAuth });
+      expect(config.add("work", entry).status).toBe(201);
+      expect(JSON.stringify(cfg)).not.toContain("fixture-only-gitee");
+      expect(existsSync(file)).toBe(false);
+      const sealed = join(dir, "sign-in.sealed");
+      expect(readFileSync(sealed, "utf8")).not.toContain("fixture-only-gitee");
+      if (process.platform !== "win32") expect(statSync(sealed).mode & 0o777).toBe(0o600);
+      const reopen = () => new McpOAuthManager({ file, seal });
+      expect(await reopen().accessToken("work", url)).toBe("fixture-only-gitee");
+      expect(await reopen().accessToken("work", "https://example.com/mcp")).toBeNull();
+      expect(config.replace("work", { ...entry, headers: { authorization: "Bearer replacement-only" } }).status).toBe(200);
+      expect(await reopen().accessToken("work", url)).toBe("replacement-only");
+      expect(JSON.stringify(cfg)).not.toContain("replacement-only");
+      expect(config.remove("work").status).toBe(200);
+      expect(await reopen().accessToken("work", url)).toBeNull();
+    } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 });
 

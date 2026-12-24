@@ -33,6 +33,7 @@ export async function createConfiguredBot(
   const preset = draft.preset;
   const chosenAi = modelSelection?.instanceId && modelSelection.model ? { modelSelection, requireAvailableModel: true } : {};
   const settings = {
+    ...(Object.hasOwn(template.profile, "mcpServers") ? { mcpServers: template.profile.mcpServers } : {}),
     ...(Object.hasOwn(template.profile, "toolScope") ? { toolScope } : {}),
     ...(connectorTools ? { connectorTools } : {}),
     ...(phoneApps ? { phoneApps } : {}),
@@ -50,6 +51,9 @@ export async function createConfiguredBot(
   try {
     const patched = await update(bot.id, { ...profile, ...draft.consent }, new AbortController().signal,
       request, approvals, bot);
+    const expected = template.profile.mcpServers;
+    if (Array.isArray(expected) && (!Array.isArray(patched.mcpServers) || patched.mcpServers.length !== expected.length ||
+      expected.some(name => !patched.mcpServers?.includes(name)))) throw new Error(t("hostedMcp.saveFailed"));
     bot = { ...bot, ...patched };
     if (profile.approvalMode === "full" || profile.approvalMode === "custom") {
       if (patched.approvalMode !== profile.approvalMode) {

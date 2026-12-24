@@ -1,3 +1,8 @@
+import { GITEE_HEADER, GITEE_READ, GITEE_WRITE } from "../../shared/gitee";
+import { canUseMcpServer } from "../../shared/tool-scope";
+import { isPlaceId } from "@/lib/place-chat";
+import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
+import { useStoreActions } from "@/state/store-select";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -20,7 +25,7 @@ import { openExternalLink } from "@/lib/app-links";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
-import { updateMcpServers } from "@/lib/mcp-servers";
+import { mcpServersForBot, mcpServersOfBot, mcpSwitch, updateMcpServers } from "@/lib/mcp-servers";
 import { reserveConnectionPage } from "@/lib/connector-oauth";
 import { completeMcpSignIn, mcpSignInLink, runMcpSignIn, type McpSignInStatus } from "@/lib/mcp-sign-in";
 import { listenLiveFrames } from "@/lib/live-events";
@@ -55,6 +60,14 @@ export interface ProbeResult {
 /** A passing test after a save switches the server on by itself. A click on its switch this soon after was aimed at the
  * Off the person saw, so it keeps the server on instead of switching it straight back off. */
 export const SWITCH_SETTLE_MS = 1_500;
+
+function withoutGiteeResults(current: Record<string, ProbeResult>, servers: McpServerListing[]) {
+  const stale = servers.filter(server => isRemoteMcpListing(server) && hostedMcpApp(server)?.id === "gitee" && current[server.name]);
+  if (!stale.length) return current;
+  const next = { ...current };
+  for (const server of stale) delete next[server.name];
+  return next;
+}
 
 async function toolsCheck(
   name: string,
@@ -102,6 +115,7 @@ export function connectedLabel(result: Pick<ProbeResult, "tools" | "total">): st
 export interface HostedCardsProps {
   /** Whether this app's card shows now (search, filter, category view). A hidden card stays mounted. */
   shown(id: HostedMcpAppId): boolean;
+  draft?: { id: HostedMcpAppId; connected(name: string): void };
   onConnections(connected: HostedConnections): void;
   /** Every server listed, for the Connected count. */
   onServers?(servers: McpServerListing[]): void;
@@ -124,7 +138,7 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
   const bots = useStoreSelector((state) => state.bots, (a, b) => {
     if (a === b) return true;
     const left = a ?? [], right = b ?? [];
-    return left.length === right.length && left.every((bot, i) => bot.id === right[i].id && bot.name === right[i].name && bot.hidden === right[i].hidden);
+    return left.length === right.length && left.every((bot, i) => bot.id === right[i].id && bot.name === right[i].name && bot.hidden === right[i].hidden && bot.mcpServers === right[i].mcpServers && bot.toolScope === right[i].toolScope && bot.busy === right[i].busy);
   });
   const botName = (id: string) => bots?.find((bot) => bot.id === id)?.name ?? id;
   const restricted = Boolean(policy && !policy.mcp.allowCustom);
@@ -150,12 +164,20 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
   const [keys, setKeys] = useState<Partial<Record<HostedMcpAppId, string>>>({});
   const [loadError, setLoadError] = useState<string | null>(null);
   const [signInsLocked, setSignInsLocked] = useState<"keys" | "read" | null>(null);
+  const draftLink = useRef(hostedCards?.draft);
+  draftLink.current = hostedCards?.draft;
+  const [writeGitee, setWriteGitee] = useState(false);
+  const [tokenStorage, setTokenStorage] = useState(false);
   const loadGeneration = useRef(0);
   const mounted = useRef(true);
   const hostedOf = (server: McpServerListing) => isRemoteMcpListing(server) ? hostedMcpApp(server) : undefined;
   const connections = useMemo(() => servers && hostedConnections(servers), [servers]);
   const onConnections = hostedCards?.onConnections;
-  useEffect(() => { if (connections) onConnections?.(connections); }, [connections, onConnections]);
+  useEffect(() => {
+    if (!connections || !servers) return;
+    const gitee = servers.find(s => hostedOf(s)?.id === "gitee" && hostedConnections([s]).gitee);
+    onConnections?.(gitee && !probe[gitee.name]?.ok ? { ...connections, gitee: false } : connections);
+  }, [connections, onConnections, servers, probe]);
   const onServers = hostedCards?.onServers;
   useEffect(() => { if (servers) onServers?.(servers); }, [servers, onServers]);
 
@@ -179,6 +201,8 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
       .then((result) => {
         if (generation === loadGeneration.current) {
           setServers(result.servers ?? []);
+          setTokenStorage(result.giteeTokenStorage === true);
+          setProbe(current => withoutGiteeResults(current, result.servers ?? []));
           setSignInsLocked(result.signInsLocked === "keys" || result.signInsLocked === "read" ? result.signInsLocked : null);
           updateMcpServers(result.servers ?? []);
         }
@@ -206,6 +230,8 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
       void api("/api/mcp/servers").then((result) => {
         if (!mounted.current || busyNow.current !== null || generation !== loadGeneration.current) return;
         setServers(result.servers ?? []);
+        setTokenStorage(result.giteeTokenStorage === true);
+        setProbe(current => withoutGiteeResults(current, result.servers ?? []));
         setSignInsLocked(result.signInsLocked === "keys" || result.signInsLocked === "read" ? result.signInsLocked : null);
         updateMcpServers(result.servers ?? []);
       }).catch(() => {});
@@ -342,12 +368,16 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
     }
   };
 
+  const checkedTools = (app: HostedApp | undefined, result: ProbeResult): ProbeResult =>
+    app?.id === "gitee" && result.ok && !result.tools?.length && !result.total ? { ok: false, error: t("hostedMcp.emptyTools") } : result;
+
   const test = async (server: McpServerListing) => {
     setBusy(`test:${server.name}`);
+    setCardFailure(null);
     loadGeneration.current += 1;
     setError(null);
     forgetProbe(server.name);
-    const result = await toolsCheck(server.name, api);
+    const result = checkedTools(hostedOf(server), await toolsCheck(server.name, api));
     setProbe((current) => ({ ...current, [server.name]: result }));
     setBusy(null);
   };
@@ -406,7 +436,7 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
 
   const connectHosted = async (app: HostedApp) => {
     if (!servers || busy !== null || signingIn !== null) return;
-    const existing = servers.find((server) => hostedOf(server) === app);
+    const existing = hostedEntry(app, servers);
     if ("key" in app) { await connectWithKey(app, existing); return; }
     if (existing) { await signIn(existing); return; }
     setBusy(`hosted:${app.id}`);
@@ -429,7 +459,7 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
 
   const connectWithKey = async (app: Extract<HostedApp, { key: unknown }>, existing: McpServerListing | undefined) => {
     const key = keys[app.id]?.trim();
-    if (!servers || !key) return;
+    if (!servers || !key || (app.id === "gitee" && !tokenStorage) || existing?.managedBy || (restricted && !policy?.mcp.allowlist.length)) return;
     setBusy(`hosted:${app.id}`);
     loadGeneration.current += 1;
     setError(null);
@@ -438,16 +468,21 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
     const name = existing?.name ?? hostedServerName(app, servers);
     forgetProbe(name);
     try {
-      const entry = { type: "http", url: app.url, headers: { [HOSTED_KEY_HEADER]: `Bearer ${key}` }, enabled: false };
+      const headers: Record<string, string> = { [HOSTED_KEY_HEADER]: `Bearer ${key}` };
+      if (app.id === "gitee" && writeGitee) headers[GITEE_HEADER] = [...GITEE_READ, ...GITEE_WRITE].join(",");
+      const entry = { type: "http", url: app.url, headers, enabled: false };
       listed((await api(existing ? `/api/mcp/servers/${name}` : "/api/mcp/servers", {
         method: existing ? "PUT" : "POST",
         body: JSON.stringify(existing ? entry : { name, ...entry }),
       })).servers);
-      const tested = await signedInToolsCheck(name, api, undefined, app.label, "hostedMcp.keyTestFailed");
+      const tested = checkedTools(app, await signedInToolsCheck(name, api, undefined, app.label, "hostedMcp.keyTestFailed"));
       if (!mounted.current) return;
       setProbe((current) => ({ ...current, [name]: tested.reason === "keys" ? { ...tested, error: t("hostedMcp.keyRefused", { service: app.label }) } : tested }));
-      if (!tested.ok) return;
-      listed((await api(`/api/mcp/servers/${name}`, { method: "PATCH", body: JSON.stringify({ enabled: true }) })).servers);
+      if (!tested.ok) { setKeys(current => ({ ...current, [app.id]: "" })); return; }
+      const enabled = listed((await api(`/api/mcp/servers/${name}`, { method: "PATCH", body: JSON.stringify({ enabled: true }) })).servers);
+      if (!enabled.some((s: McpServerListing) => s.name === name && hostedConnections([s])[app.id])) throw new Error(t("hostedMcp.setupFailed", { service: app.label }));
+      if (app.id === "gitee") setWriteGitee(false);
+      if (mounted.current && draftLink.current?.id === app.id) draftLink.current.connected(name);
       setKeys((current) => ({ ...current, [app.id]: "" }));
       setNotice({ key: "hostedMcp.connected", params: { service: app.label } });
     } catch (cause) {
@@ -563,8 +598,15 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
     const server = hostedEntry(app, servers ?? [], signingIn);
     const connected = Boolean(connections?.[app.id]);
     const result = server && probe[server.name];
-    const failed = error || (cardFailure?.id === app.id ? cardFailure.message : null) || (result && !result.ok ? result.error : null);
+    const saveError = cardFailure?.id === app.id ? cardFailure.message : null;
+    const failed = app.id === "gitee" && (saveError || (result && !result.ok))
+      ? t(saveError ? "gitee.saveFailed" : result?.reason === "keys" || result?.auth ? "gitee.denied" : result?.reason === "timeout" || result?.reason === "unreachable" ? "gitee.network" : "gitee.checkFailed")
+      : error || saveError || (result && !result.ok ? result.error : null);
+    const locked = app.id === "gitee" && !connected && !tokenStorage;
     const pending = busy !== null || signingIn !== null;
+    const checking = busy === `hosted:${app.id}` || (server && busy === `test:${server.name}`);
+    const healthy = connected && !failed && !checking && !loadError;
+    const unverified = app.id === "gitee" && !result?.ok;
     const mine = busy === `hosted:${app.id}` || (server !== undefined && (signingIn === server.name || busy === `signout:${server.name}`));
     return <div data-app-tile={suggested ? undefined : app.id} data-suggested-app={suggested ? app.id : undefined} className="flex min-w-0 flex-col rounded-xl px-2 py-2 transition-colors hover:bg-raised/40">
       <div className="flex items-center gap-3">
@@ -573,20 +615,29 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
           <div className="flex min-w-0 items-center gap-1.5">
             <span className="truncate text-[14px] font-semibold leading-5 text-ink">{app.label}</span>
             {"partner" in app && <span data-partner-label className="shrink-0 rounded-full bg-control px-1.5 text-[11px] font-medium leading-4 text-ink-secondary">{t("hostedMcp.partner")}</span>}
-            {connected && <Check size={13} strokeWidth={2.5} className="shrink-0 text-success" aria-label={t("apps.connected")} />}
+            {healthy && !unverified && <Check size={13} strokeWidth={2.5} className="shrink-0 text-success" aria-label={t("apps.connected")} />}
           </div>
           <p className="truncate text-[13px] leading-[18px] text-ink-secondary" title={t(app.description)}>{t(app.description)}</p>
+          {checking && <p role="status" className="text-[12px] text-ink-secondary">{t("hostedMcp.checking")}</p>}
+          {healthy && <p data-hosted-connection-state className="mt-0.5 text-[12px] leading-4 text-ink-secondary">
+            {result?.ok ? connectedLabel(result) : t(unverified ? "gitee.saved" : "hostedMcp.connectionReady")}
+            {app.id === "gitee" && server && isRemoteMcpListing(server) && <span className="whitespace-nowrap"> · {t(server.giteeWrite ? "gitee.writeMode" : "gitee.readMode")}</span>}
+          </p>}
         </div>
         {server && signingIn === server.name ? <button type="button" onClick={() => signInAbort.current?.abort()} className="inline-flex h-7 shrink-0 items-center rounded-full bg-control/80 px-3 text-[13px] font-medium leading-5 text-ink">{t("mcp.auth.cancel")}</button> :
           <button type="button" aria-label={t(connected ? "hostedMcp.disconnect" : "hostedMcp.connect", { service: app.label })}
-            disabled={pending || (servers !== null && !connected && (Boolean(server?.managedBy) || (restricted && !policy?.mcp.allowlist.length) || ("key" in app && !keys[app.id]?.trim())))}
+            disabled={pending || (servers !== null && locked) || (servers !== null && !connected && (Boolean(server?.managedBy) || (restricted && !policy?.mcp.allowlist.length) || ("key" in app && !keys[app.id]?.trim())))}
             onClick={() => void (servers === null ? load() : connected && server ? signOut(server, app) : connectHosted(app))}
             className="inline-flex h-7 min-w-[64px] shrink-0 items-center justify-center gap-2 rounded-full bg-control/80 px-3 text-[13px] font-medium leading-5 text-ink hover:bg-raised-hover disabled:opacity-40">
             {pending && (mine || busy === "load") ? <Loader2 size={14} className="animate-spin" /> : servers === null ? t("connectors.action.retry") : t(connected ? "connectors.disconnect" : "connectors.action.connect")}
           </button>}
       </div>
       <div className="ps-[52px]">
-      {"key" in app && !connected && servers !== null && <div className="mt-2 flex flex-col items-start gap-2">
+      {locked && servers !== null && <p role="status" className="mt-2 text-[12px] text-warning">{t("gitee.locked")}</p>}
+      {"key" in app && !connected && !locked && servers !== null && <div className="mt-2 flex flex-col items-start gap-2">
+        {app.id === "gitee" && <label className="flex items-start gap-2 text-[12px] text-ink-secondary">
+          <input type="checkbox" checked={writeGitee} disabled={pending} onChange={e => setWriteGitee(e.target.checked)} />{t("gitee.write")}
+        </label>}
         <input type="password" value={keys[app.id] ?? ""} disabled={pending} autoComplete="off" spellCheck={false}
           aria-label={t("hostedMcp.keyLabel", { service: app.label })} placeholder={t("hostedMcp.keyPlaceholder", { service: app.label })}
           onChange={(event) => { const value = event.target.value; setKeys((current) => ({ ...current, [app.id]: value })); }}
@@ -603,12 +654,16 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
       </button>}
       {failed && <p role="alert" className="mt-1.5 text-[12px] text-danger">{typeof failed === "string" ? failed : t(failed.key, failed.params)}</p>}
       {server && renderSignIn(server)}
-      <details className="mt-1 text-[12px] text-ink-secondary">
+      {connected && server && !hostedCards?.draft && <HostedBotGrants app={app} server={server} servers={servers ?? []} disabled={pending || !!loadError}
+        blocked={!healthy} recheck={() => void test(server)} />}
+      {!connected && !hostedCards?.draft && <details className="mt-1 text-[12px] text-ink-secondary">
         <summary className="cursor-pointer">{t("hostedMcp.access")}</summary>
         <p className="mt-2 leading-relaxed">{t(app.notice)}</p>
-        <p className="mt-2 leading-relaxed">{t("hostedMcp.accessHint")}</p>
-        <div className="mt-2 flex flex-wrap gap-2">{(bots ?? []).filter((bot) => !bot.hidden).map((bot) => <button key={bot.id} type="button" onClick={() => { dispatch({ type: "togglePlugins", open: false }); openBotSettings(dispatch, "access", { botId: bot.id, page: "mcp" }); }} className="rounded-lg bg-control px-2.5 py-1.5 text-ink hover:bg-raised-hover">{t("hostedMcp.botSettings", { name: bot.name })}</button>)}</div>
-      </details>
+        <p className="mt-2 leading-relaxed">{t(app.id === "gitee" ? "gitee.accessHint" : "hostedMcp.accessHint")}</p>
+        <div className="mt-2 flex flex-wrap gap-2">{(bots ?? []).filter(bot => !bot.hidden && !isPlaceId(bot.id)).map(bot =>
+          <button key={bot.id} type="button" onClick={() => { dispatch({ type: "togglePlugins", open: false }); openBotSettings(dispatch, "access", { botId: bot.id, page: "mcp" }); }} className="rounded-lg bg-control px-2.5 py-1.5 text-ink hover:bg-raised-hover">{t("hostedMcp.botSettings", { name: bot.name })}</button>)}</div>
+      </details>}
+      {hostedCards?.draft && <p className="mt-1 text-[12px] text-ink-secondary">{t(app.notice)}</p>}
       </div>
     </div>;
   }
@@ -655,6 +710,10 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
           </button>
         </div>
       );
+    }
+    if (hostedCards.draft) {
+      const app = HOSTED_MCP_APPS.find(item => item.id === hostedCards.draft?.id);
+      return app ? renderHostedCard(app) : null;
     }
     return <>
       {HOSTED_MCP_APPS.map((app) => <div key={app.id} className={hostedCards.shown(app.id) ? "contents" : "hidden"}>{renderHostedCard(app)}</div>)}
@@ -736,7 +795,7 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
               const hosted = hostedOf(server);
               const result = probe[server.name];
               const auth = isRemoteMcpListing(server) ? server.auth : undefined;
-              const canSignIn = isRemoteMcpListing(server) && !server.runsOn
+              const canSignIn = isRemoteMcpListing(server) && !server.runsOn && !(hosted && "key" in hosted)
                 && (auth === "needs-sign-in" || result?.auth === "required" || ((Boolean(hosted) || Boolean(server.oauth)) && auth !== "signed-in"));
               return (
                 <div key={server.name} data-hosted-server={hosted?.id} className="rounded-2xl border border-hairline/50 bg-card px-4 py-4 sm:px-5">
@@ -802,7 +861,7 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
                     <p>{t(hosted.notice)}</p>
                     <details className="mt-2">
                       <summary className="cursor-pointer font-medium text-ink">{t("hostedMcp.access")}</summary>
-                      <p className="mt-2">{t("hostedMcp.accessHint")}</p>
+                      <p className="mt-2">{t(hosted.id === "gitee" ? "gitee.accessHint" : "hostedMcp.accessHint")}</p>
                       <div className="mt-2 flex flex-wrap gap-2">{(bots ?? []).filter((bot) => !bot.hidden).map((bot) => <button key={bot.id} type="button" onClick={() => { dispatch({ type: "togglePlugins", open: false }); openBotSettings(dispatch, "access", { botId: bot.id, page: "mcp" }); }} className="rounded-lg bg-control px-2.5 py-1.5 text-ink hover:bg-raised-hover">{t("hostedMcp.botSettings", { name: bot.name })}</button>)}</div>
                     </details>
                   </div>}
@@ -838,4 +897,48 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
       </div>
     </section>
   );
+}
+
+function HostedBotGrants({ app, server, servers, disabled, blocked, recheck }: {
+  app: HostedApp; server: McpServerListing; servers: McpServerListing[]; disabled: boolean; blocked: boolean; recheck(): void;
+}) {
+  const admin = useOwnerOrAdmin();
+  const { dispatch, flushBotPatches } = useStoreActions();
+  const [saving, setSaving] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const bots = useStoreSelector(state => state.bots)?.filter(bot => !bot.hidden && !isPlaceId(bot.id) && (!server.bot || server.bot === bot.id)) ?? [];
+  const rows = bots.map(bot => {
+    const allowed = mcpServersForBot([server], bot.mcpServers, bot.id).length > 0;
+    const unavailable = blocked || server.offFor?.includes(bot.id) || !canUseMcpServer(bot.toolScope, server.name);
+    return { bot, allowed, unavailable };
+  });
+  const names = rows.filter(row => row.allowed).map(row => row.bot.name).join(", ");
+  const change = async ({ bot, allowed }: typeof rows[number]) => {
+    if (!admin || disabled || saving) return;
+    setSaving(bot.id);
+    setFailed(false);
+    try {
+      const mcpServers = mcpSwitch(mcpServersOfBot(servers, bot.id), bot.mcpServers, server.name);
+      dispatch({ type: "updateBot", botId: bot.id, patch: { mcpServers } });
+      const saved = await flushBotPatches(bot.id);
+      if (saved?.id !== bot.id || !Array.isArray(saved.mcpServers) || saved.mcpServers.includes(server.name) === allowed) setFailed(true);
+    } catch { setFailed(true); } finally { setSaving(null); }
+  };
+  return <div className="mt-1 text-[12px] text-ink-secondary">
+    <p className="truncate" title={names}>{names ? t("apps.usedBy", { names }) : t("apps.usedByNone")}</p>
+    <button type="button" className="float-end rounded-full px-2 py-1 text-accent-text disabled:opacity-50" disabled={disabled || !!saving} onClick={recheck}>{t("hostedMcp.recheck")}</button>
+    <details>
+      <summary className="cursor-pointer py-1 font-medium text-accent-text">{t("hostedMcp.assign")}</summary>
+      <p className="my-2 leading-relaxed">{t(app.id === "gitee" ? "gitee.accessHint" : "hostedMcp.accessHint")}</p>
+      {!rows.length && <p>{t("hostedMcp.noBots")}</p>}
+      {rows.map(row => <div key={row.bot.id} className="flex items-center gap-2 py-1.5">
+        <span className="min-w-0 flex-1 truncate text-[13px] text-ink" title={row.bot.name}>{row.bot.name}</span>
+        <span>{saving === row.bot.id ? t("hostedMcp.pending") : row.unavailable ? t("hostedMcp.unavailable") : t(row.allowed ? "hostedMcp.botAllowed" : "hostedMcp.botNotAllowed")}</span>
+        <Switch checked={row.allowed} aria-label={t("hostedMcp.grant", { name: row.bot.name, service: app.label })}
+          disabled={!admin || disabled || !!saving || (!row.allowed && !!row.unavailable)} onClick={() => void change(row)} />
+      </div>)}
+      {failed && <p role="alert" className="text-danger">{t("hostedMcp.saveFailed")}</p>}
+      <p className="mt-2 leading-relaxed">{t(app.notice)}</p>
+    </details>
+  </div>;
 }
