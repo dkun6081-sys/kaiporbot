@@ -9,7 +9,7 @@ import type { useBotSettingsDerived } from "./useBotSettingsDerived";
 const fixture = vi.hoisted(() => ({
   dispatch: vi.fn(),
   mcpError: false,
-  servers: null as null | Array<{ name: string; enabled: boolean }>,
+  servers: null as null | Array<{ name: string; enabled: boolean; hostedApp?: string }>,
   config: null as unknown,
   instances: [] as unknown[],
   capabilities: { host: { homeDir: undefined } as { homeDir: undefined; platform?: string }, localComputer: { available: false, reasonCode: "unsupported" } },
@@ -162,6 +162,16 @@ describe("AccessSection always-allowed list", () => {
     expect(idle).not.toContain('disabled="" aria-label="Let this bot use notes"');
     expect(idle).toContain('disabled="" aria-label="Let this bot use offline"');
     expect(idle).not.toContain("Added access applies from its next turn");
+  });
+
+  it("names Gitee and shows whether this bot is authorized", () => {
+    fixture.servers = [{ name: "gitee", enabled: true, hostedApp: "gitee" }];
+    const denied = render(makeBot({ mcpServers: [] }));
+    expect(denied).toContain("Gitee");
+    expect(denied).toContain("Not allowed");
+    const allowed = render(makeBot({ mcpServers: ["gitee"] }));
+    expect(allowed).toContain("Gitee");
+    expect(allowed).toContain("Allowed");
   });
 
   it("opens the established app connection flow without authorizing a second way", () => {

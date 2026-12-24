@@ -6,7 +6,7 @@ import { APP_LOGOS, type AppLogo } from "./app-logos";
  * never wears another's mark. Kept here, not read from the sign-in sites table, which brings the public-suffix list into
  * the launch bundle. */
 const SITES: Readonly<Record<string, string>> = {
-  "gmail.com": "gmail", "mail.google.com": "gmail", "calendar.google.com": "googlecalendar", "sheets.google.com": "googlesheets",
+  "gitee.com": "gitee", "gmail.com": "gmail", "mail.google.com": "gmail", "calendar.google.com": "googlecalendar", "sheets.google.com": "googlesheets",
   "docs.google.com": "googledocs", "drive.google.com": "googledrive", "slides.google.com": "googleslides", "meet.google.com": "googlemeet",
   "maps.google.com": "googlemaps", "youtube.com": "youtube", "github.com": "github", "gitlab.com": "gitlab", "bitbucket.org": "bitbucket",
   "notion.so": "notion", "notion.com": "notion", "linear.app": "linear", "sentry.io": "sentry", "posthog.com": "posthog", "discord.com": "discord",

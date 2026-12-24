@@ -17,6 +17,7 @@
     "dist-server/**",
     "electron/vendor/**",
     "release/**",
+    "output/**",
     "third_party/**",
     "packages/phone-protocol/src/open-bot-avatar/**",
     "electron/resources/**"

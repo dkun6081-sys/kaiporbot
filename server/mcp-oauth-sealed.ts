@@ -50,6 +50,7 @@ export interface SignInParsers<R extends SignInRecord> {
 }
 
 export interface SignInBacking<R extends SignInRecord> {
+  readonly sealed?: true;
   /** Set when nothing may be kept now: sign-ins show locked and a new one is refused. */
   readonly lock: SignInLock | null;
   /** The kept document, or null when there is none or it cannot be read. */
@@ -264,7 +265,7 @@ function sealedBacking<R extends SignInRecord>(file: string, key: Buffer, parser
   // A read that failed now may work later: nothing is moved, merged or removed this time, and writes wait for a read.
   if (current.kind === "failed") {
     lastLoad = "failed";
-    return { get lock() { return lastLoad === "failed" ? "read" : null; }, load, save: write };
+    return { sealed: true, get lock() { return lastLoad === "failed" ? "read" : null; }, load, save: write };
   }
   if (current.kind !== "open") {
     const own = copies(asidePrefix).find((name) => find(join(folder, name)).kind === "open");
@@ -327,7 +328,7 @@ function sealedBacking<R extends SignInRecord>(file: string, key: Buffer, parser
     }
   }
 
-  return { get lock() { return lastLoad === "failed" ? "read" : null; }, load, save: write };
+  return { sealed: true, get lock() { return lastLoad === "failed" ? "read" : null; }, load, save: write };
 }
 
 export function signInBacking<R extends SignInRecord>(file: string, how: SignInSeal, parsers: SignInParsers<R>): SignInBacking<R> {

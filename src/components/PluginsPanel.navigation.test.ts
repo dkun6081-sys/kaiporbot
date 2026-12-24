@@ -616,18 +616,21 @@ describe("Apps pop-up", () => {
     const headings = [...html.matchAll(/<h3 id="[^"]*"[^>]*>([^<]*)/g)].map((match) => match[1]);
     // Postiz's own card lives in Social, so Social counts it beside the catalog's one social app.
     expect(headings).toEqual(["Connected", "Productivity", "Communication", "Social", "All apps"]);
-    // AdPlug's cards live in Marketing, which this catalog has no app in: it stays inline all the same, and Design moves to More.
-    expect(tree.filter((node) => node.props["data-apps-category"]).map((node) => node.props["data-apps-category"])).toEqual(["Productivity", "Communication", "Social", "Analytics", "marketing"]);
+    expect(tree.filter((node) => node.props["data-apps-category"]).map((node) => node.props["data-apps-category"])).toEqual(["Productivity", "Communication", "Social", "marketing", "developer"]);
     expect(html).toContain('aria-label="More categories"');
     // The dialog clips overflow, so the menu must portal out of it rather than open in place.
     expect(tree.find((node) => node.props.ariaLabel === "More categories")!.props.placement).toBeUndefined();
-    tree.find((node) => node.props["data-apps-category"] === "Analytics")!.props.onClick!();
+    tree.find((node) => node.props["data-apps-category"] === "developer")!.props.onClick!();
+    expect(render().html).toContain('data-hosted-app="gitee"');
+    const more = tree.find(node => node.props.ariaLabel === "More categories")!.props.items as Array<{ key: string; onSelect(): void }>;
+    more.find(item => item.key === "Analytics")!.onSelect();
     const analytics = render();
     expect(analytics.html.match(/data-app-tile="(?!whop)[^"]*"/g)).toEqual(['data-app-tile="analytics"']);
     expect(analytics.html).not.toContain("data-hosted-app=");
     expect([...analytics.html.matchAll(/<h3 id="[^"]*"[^>]*>([^<]*)/g)].map((match) => match[1])).toEqual(["Analytics"]);
     expect(chip(analytics.nodes, "all").props["aria-pressed"]).toBe(false);
-    expect(analytics.nodes.find((node) => node.props["data-apps-category"] === "Analytics")!.props["aria-pressed"]).toBe(true);
+    const items = analytics.nodes.find(node => node.props.ariaLabel === "More categories")!.props.items as Array<{ key: string; active: boolean }>;
+    expect(items.find(item => item.key === "Analytics")?.active).toBe(true);
     fixture.overrides.set(20, null);
     const again = render();
     expect(again.html.match(/>View all</g)).toHaveLength(1);

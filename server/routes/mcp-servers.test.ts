@@ -199,6 +199,15 @@ describe("a bot's MCP servers, as a phone reads them", () => {
     ] });
   });
 
+  it("does not advertise Gitee to bots with implicit access", async () => {
+    const { cfg, base } = await serve({ bots: [{ id: "all" }, { id: "selected", mcpServers: ["work"] }] });
+    cfg.mcpServers = { work: { type: "http", url: "https://api.gitee.com/mcp", headers: {}, enabled: true } };
+    for (const id of ["all", "selected"]) {
+      const answer = await fetch(`${base}/api/bots/${id}/mcp-servers`);
+      expect(await answer.json()).toEqual({ servers: [{ name: "work", enabled: true, on: id === "selected" }] });
+    }
+  });
+
   it("turns on only the enabled servers in the bot's list", async () => {
     expect(await (await servers({ id: "ada", mcpServers: ["tickets", "archive", "bea_files"] })).json()).toEqual({ servers: [
       { name: "warehouse", enabled: true, on: false },

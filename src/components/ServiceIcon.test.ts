@@ -41,6 +41,12 @@ describe("an app's icon", () => {
     expect(fill("jira")).toBe("#0052CC");
   });
 
+  it("uses a local Gitee mark only for a matching domain", () => {
+    show({ label: "Gitee", logo: null, domain: "gitee.com" });
+    expect(host.querySelector("[data-app-mark] path")?.getAttribute("fill")).toBe("#C71D23");
+    expect(appSlug({ label: "Gitee", domain: "gitee.com.example.org" })).toBeNull();
+  });
+
   it("finds the mark by the site when the card names no slug", () => {
     show({ label: "Google Sheets", logo: null, domain: "sheets.google.com" });
     expect(host.querySelector("[data-app-mark]")).not.toBeNull();
