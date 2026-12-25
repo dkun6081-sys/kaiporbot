@@ -162,6 +162,8 @@ export async function pairDesktopCompanion({
   if (!PAIRING_CODE.test(code)) throw new Error("Enter the six-digit code shown on the other computer");
   const response = await fetchImpl(`${endpoint}/api/pair`, {
     method: "POST",
+    // Never let an allowed pairing host redirect this credential-bearing request to another origin.
+    redirect: "error",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       code,

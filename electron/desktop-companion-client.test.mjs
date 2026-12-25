@@ -182,6 +182,7 @@ describe("desktop companion pairing", () => {
     const [url, options] = fetchImpl.mock.calls[0];
     expect(url).toBe("http://host.example-tailnet.ts.net:8810/api/pair");
     expect(options.headers).toEqual({ "content-type": "application/json" });
+    expect(options.redirect).toBe("error");
     expect(JSON.parse(options.body)).toEqual({
       code: "123456",
       deviceName: "Laptop",
