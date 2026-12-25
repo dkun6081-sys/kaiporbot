@@ -36,6 +36,7 @@ const LINES: Record<string, number> = {
   "server/skills.ts": 1336,
   "server/vps-computer.ts": 1280,
   "scripts/mcp-server.ts": 1295,
+  "scripts/ci-scope.mjs": 1017, // Linear quoted-list parsing avoids ReDoS on a PR diff.
   "server/boat.ts": 1198,
   "server/container-computer.ts": 1139,
   "src/components/PhoneSetupFlow.tsx": 1085,
