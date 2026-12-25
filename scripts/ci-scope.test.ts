@@ -731,9 +731,16 @@ describe("Windows on a pull request", () => {
 
   it.each([
     ['+      "server/new-team.e2e.test.ts",'], ['-      "server/gone.e2e.test.ts",'], ['+    "scripts/testing/a-ui.e2e.test.ts", "scripts/testing/b-ui.e2e.test.ts",'],
-    ["+  // The renderer's journeys"], ["+"],
+    ['+  ""'], ["+  // The renderer's journeys"], ["+"],
   ])("waits for main for a line of scripts/ci-scope.mjs that only lists files: %j", (line) => {
     expect(selection(line)).toBeNull();
+  });
+
+  it("keeps quoted-list classification linear on long valid and malformed lines", () => {
+    const valid = `+ ${Array.from({ length: 8000 }, (_, i) => `"server/test-${i}.test.ts",`).join(" ")}`;
+    const malformed = `+ ""${` ""`.repeat(8000)}!`;
+    expect(selection(valid)).toBeNull();
+    expect(selection(malformed)).toContain("the changed line");
   });
 
   it.each([
@@ -1020,6 +1027,21 @@ describe("the renderer's tests on a renderer change", () => {
     expect(affected.filter((file) => !RENDERER_TESTS_ELSEWHERE.includes(file)), "missing from RENDERER_TESTS_ELSEWHERE").toEqual([]);
     expect(RENDERER_TESTS_ELSEWHERE.filter((file) => !affected.includes(file)), "listed in RENDERER_TESTS_ELSEWHERE for nothing").toEqual([]);
     for (const file of RENDERER_TESTS_ELSEWHERE) expect(VITEST_SUBSETS["web-tests"].files).toContain(file);
+  });
+});
+
+describe("import graph parsing boundaries", () => {
+  it("scans long ROOT path argument lists without backtracking and preserves accepted list syntax", () => {
+    const directory = mkdtempSync(join(tmpdir(), "omb-import-graph-"));
+    temporaryDirectories.push(directory);
+    mkdirSync(join(directory, "target"), { recursive: true });
+    writeFileSync(join(directory, "target", "file.ts"), "export {};\n");
+    writeFileSync(join(directory, "entry.mjs"), `join(ROOT, "target", 'file.ts',);`);
+    expect(importGraph(directory).imports("entry.mjs")).toEqual(["target/file.ts"]);
+    writeFileSync(join(directory, "entry.mjs"), `join(ROOT, ${Array.from({ length: 8000 }, (_, i) => `"segment-${i}"`).join(", ")});`);
+    expect(importGraph(directory).imports("entry.mjs")).toEqual([]);
+    writeFileSync(join(directory, "entry.mjs"), `join(ROOT, ${Array.from({ length: 8000 }, () => `"!"`).join(", ")}, missing`);
+    expect(importGraph(directory).imports("entry.mjs")).toEqual([]);
   });
 });
 

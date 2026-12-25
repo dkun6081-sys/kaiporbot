@@ -7,7 +7,32 @@ import { dirname, join, relative, resolve } from "node:path";
 // "index.ts")` (ROOT the repository's root), a worker, a script started by path (a fixture that starts the server) or
 // a file read.
 const importPattern = (types) => new RegExp(String.raw`(?:^|[^\w$.])(?:import|export)\s+${types ? "" : String.raw`(?!type\b)`}(?:[^"'${"`"};]*?\sfrom\s*)?["']([^"']+)["']|(?:^|[^\w$.])(?:import|require)\s*\(\s*["']([^"']+)["']\s*\)|new URL\(\s*["'](\.{1,2}\/[^"']+)["']\s*,\s*import\.meta\.url\s*\)`, "gm");
-const ROOT_PATH = /\b(?:join|resolve)\(\s*ROOT\s*,\s*((?:["'][^"'\n]+["']\s*,?\s*)+)\)/g;
+function rootPathSegments(text) {
+  const found = [];
+  const call = /\b(?:join|resolve)\(\s*ROOT\s*,/g;
+  for (const match of text.matchAll(call)) {
+    let at = match.index + match[0].length;
+    const parts = [];
+    while (at < text.length) {
+      while (/\s/.test(text[at] ?? "")) at++;
+      if (text[at] !== "\"" && text[at] !== "'") break;
+      at++;
+      const start = at;
+      while (at < text.length && text[at] !== "\"" && text[at] !== "'" && text[at] !== "\n") at++;
+      if (at === start || (text[at] !== "\"" && text[at] !== "'")) break;
+      parts.push(text.slice(start, at++));
+      while (/\s/.test(text[at] ?? "")) at++;
+      if (text[at] === ",") {
+        at++;
+        while (/\s/.test(text[at] ?? "")) at++;
+        if (text[at] === ")") found.push(parts);
+        else continue;
+      } else if (text[at] === ")") found.push(parts);
+      break;
+    }
+  }
+  return found;
+}
 export const CODE = /\.[cm]?[jt]sx?$/;
 
 /** The import graph of the repository at `root`; every path in and out is relative to it, with forward slashes. With
@@ -39,8 +64,8 @@ export function importGraph(root, { types = false, specifiers } = {}) {
         const declaration = types ? target.replace(/\.([cm]?)js$/, ".d.$1ts") : target;
         return [toRelative(target), ...(declaration !== target && isFile(declaration) ? [toRelative(declaration)] : [])];
       });
-      const named = specifiers ? [] : [...text.matchAll(ROOT_PATH)].flatMap((match) => {
-        const target = join(root, ...[...match[1].matchAll(/["']([^"']+)["']/g)].map((segment) => segment[1]));
+      const named = specifiers ? [] : rootPathSegments(text).flatMap((segments) => {
+        const target = join(root, ...segments);
         return isFile(target) ? [toRelative(target)] : [];
       });
       importsOf.set(file, [...new Set([...imported, ...named])]);

@@ -487,7 +487,24 @@ export const WINDOWS_TEXT = new RegExp([
 /** The file that decides how the Windows shards run, where a changed line runs them unless it is only quoted names in
  * one of its lists (a test file added to the locale tests, say). */
 const SELECTION_LOGIC = "scripts/ci-scope.mjs";
-const LIST_ENTRY = /^\s*(?:"[^"\\]*"\s*,?\s*)+$/;
+function isListEntry(text) {
+  let at = 0;
+  const whitespace = () => { while (/\s/.test(text[at] ?? "")) at++; };
+  whitespace();
+  let entries = 0;
+  while (text[at] === "\"") {
+    at++;
+    while (at < text.length && text[at] !== "\"" && text[at] !== "\\" && text[at] !== "\n") at++;
+    if (text[at] !== "\"") return false;
+    at++;
+    entries++;
+    whitespace();
+    if (text[at] !== ",") break;
+    at++;
+    whitespace();
+  }
+  return entries > 0 && at === text.length;
+}
 
 const SLASH_COMMENTS = /\.(?:[cm]?[jt]sx?|css|rs|go|swift|kt)$/i;
 const HASH_COMMENTS = /(?:\.(?:ya?ml|sh|bash|py|toml|rb)|(?:^|\/)(?:Dockerfile|\.gitattributes|\.npmrc|\.dockerignore))$/i;
@@ -524,7 +541,7 @@ export function windowsReason({ files, labels = [], hostE2e = [], lines = () => 
     if (header) inFile = header[1];
     if (!/^[+-](?![+-]{2} )/.test(text)) return false;
     const code = codeOfLine(text.slice(1), inFile);
-    return WINDOWS_TEXT.test(code) || (inFile === SELECTION_LOGIC && code.trim() !== "" && !LIST_ENTRY.test(code));
+    return WINDOWS_TEXT.test(code) || (inFile === SELECTION_LOGIC && code.trim() !== "" && !isListEntry(code));
   });
   return line ? `the changed line ${JSON.stringify(line.slice(0, 80))}` : null;
 }
