@@ -3,7 +3,7 @@ name: Upstream sync review
 on:
   workflow_dispatch:
   schedule:
-    - cron: "2-57/5 * * * *"
+    - cron: "17 2 * * *" # Daily at 02:17 UTC (10:17 China Standard Time).
 
 permissions:
   contents: read
