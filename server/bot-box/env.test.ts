@@ -13,6 +13,9 @@ const SERVER_ONLY_OMB: ReadonlySet<string> = new Set([
   // The workspace bot limit, read once by the server at start (server/bot-limit.ts).
   "OMB_MAX_WORKSPACE_BOTS",
   "OMB_DEFAULT_BOT_NAME",
+  // Desktop-only switches and host-local URLs stay outside a bot's environment.
+  "OMB_CAPTURED_WORKERS", "OMB_CHROME_LAUNCHER_ARGS", "OMB_CONTEXT_COMMANDS", "OMB_DESKTOP_PACKAGED",
+  "OMB_HEAR_NO_VERBATIM", "OMB_HINDSIGHT_LOCAL_URL", "OMB_LICENSE_REFRESH",
   // The origin the embedded platform's admin route may arrive on, read by the server only (server/bot-api-host.ts).
   "OMB_PLATFORM_ADMIN_ORIGIN",
   // The Slack worker's relay token, read once by the server at start and removed from its environment (server/index.ts).
