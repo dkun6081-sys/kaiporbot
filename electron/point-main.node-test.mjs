@@ -969,7 +969,7 @@ test("signed-in choices and delivery belong to the visible measured input frame"
   const open = threadId => page.emit("ipc-message", event, "point-card:open-in-app", { botId: "one", threadId });
   open("wrong");
   open("active");
-  assert.deepEqual(h.links, ["openmausbot://thread/active?bot=one"]);
+  assert.deepEqual(h.links, ["kaiporbot://thread/active?bot=one"]);
   const oldReply = Promise.withResolvers();
   let previousSignal;
   picker.replies = signal => { previousSignal = signal; return oldReply.promise; };
