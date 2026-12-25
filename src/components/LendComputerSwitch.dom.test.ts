@@ -104,7 +104,7 @@ it("a place lent by the Cloud rules gets a Pause button under its line, and Resu
   Object.assign(window, { ogb: { lendComputer: bridge } });
   view = lent(false);
   await show(createElement(LendComputerSwitch, { id: null }));
-  expect(host.querySelector("[data-lend-reason]")?.textContent).toBe("box is your home, so this computer works for it by itself while MausBot is open.");
+  expect(host.querySelector("[data-lend-reason]")?.textContent).toBe("box is your home, so this computer works for it by itself while Kaipor Bot is open.");
   expect(host.textContent).toContain("Pause stops every server and Cloud from using this computer until you resume.");
   const button = () => host.querySelector("[data-lend-pause] button");
   expect(button()?.textContent).toBe("Pause");
