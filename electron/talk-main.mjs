@@ -175,7 +175,7 @@ export function installTalk({ dialog, ipcMain, localOnly, localOrHome, BrowserWi
           release: () => shortcut.releaseModifiers(),
           openChat: chat => {
             if (!chat || !destination) return reveal();
-            const link = `openmausbot://thread/${encodeURIComponent(chat.threadId)}?bot=${encodeURIComponent(chat.botId)}`;
+            const link = `kaiporbot://thread/${encodeURIComponent(chat.threadId)}?bot=${encodeURIComponent(chat.botId)}`;
             if (!destination.frame) return openLink(link);
             if (destination.valid()) destination.frame.send("chat:open", link);
             reveal();

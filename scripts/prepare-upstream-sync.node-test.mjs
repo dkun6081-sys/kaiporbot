@@ -130,7 +130,7 @@ test("updates the existing PR branch without force-pushing", (t) => {
 
   assert.equal(updated.status, 0, updated.stderr);
   assert.match(updated.output, /ci_needed=true/);
-  assert.match(updated.log, /pr list .*--head fixture:automation\/upstream-sync-main/);
+  assert.match(updated.log, /pr list .*--head automation\/upstream-sync-main/);
   assert.match(updated.log, /api --method PATCH repos\/fixture\/kaiporbot\/pulls\/12/);
   assert.doesNotMatch(updated.log, /--force/);
   assert.equal(git(state.root, "--git-dir", state.originBare, "show", "automation/upstream-sync-main:later.txt"), "second upstream change");

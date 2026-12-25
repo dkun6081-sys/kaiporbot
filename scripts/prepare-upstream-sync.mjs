@@ -79,7 +79,7 @@ function main() {
   }
 
   const prs = JSON.parse(gh([
-    "pr", "list", "--repo", repository, "--head", `${owner}:${syncBranch}`, "--base", baseBranch,
+    "pr", "list", "--repo", repository, "--head", syncBranch, "--base", baseBranch,
     "--state", "all", "--limit", "100", "--json", "number,state,mergedAt,isDraft",
   ]) || "[]");
   const openPr = prs.find((pr) => pr.state === "OPEN");
