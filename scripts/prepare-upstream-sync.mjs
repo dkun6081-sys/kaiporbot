@@ -79,7 +79,7 @@ function main() {
   }
 
   const prs = JSON.parse(gh([
-    "pr", "list", "--repo", repository, "--head", `${owner}:${syncBranch}`, "--base", baseBranch,
+    "pr", "list", "--repo", repository, "--head", syncBranch, "--base", baseBranch,
     "--state", "all", "--limit", "100", "--json", "number,state,mergedAt,isDraft",
   ]) || "[]");
   const openPr = prs.find((pr) => pr.state === "OPEN");
@@ -163,9 +163,43 @@ function main() {
   writeOutput("ci_needed", branchChanged || !openPr ? "true" : "false");
 }
 
+function writeFailureSummary(error) {
+  if (!process.env.GITHUB_STEP_SUMMARY) return;
+  const baseRef = `refs/remotes/origin/${baseBranch}`;
+  const upstreamRef = `refs/remotes/upstream/${upstreamBranch}`;
+  const readRef = (ref) => {
+    const result = run("git", ["rev-parse", "--verify", ref], { allowFailure: true });
+    return result.status === 0 ? result.stdout.trim() : "unavailable";
+  };
+  const conflicts = run("git", ["diff", "--name-only", "--diff-filter=U"], { allowFailure: true }).stdout.trim();
+  const details = error instanceof Error ? error.message : String(error);
+  const lines = [
+    "## Upstream sync preparation failed",
+    "",
+    `- KaiporBot base: \`${readRef(baseRef)}\``,
+    `- OpenMausBot upstream main: \`${readRef(upstreamRef)}\``,
+    "- Draft PR update: not completed",
+    "- Required CI dispatch: not run because preparation failed",
+    "",
+    "### Failure",
+    "",
+    "```text",
+    details,
+    "```",
+  ];
+  if (conflicts) lines.push("", "### Unmerged paths", "", ...conflicts.split("\n").map((file) => `- \`${file}\``));
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${lines.join("\n")}\n`);
+}
+
 try {
   main();
 } catch (error) {
-  console.error(error instanceof Error ? error.message : error);
+  const details = error instanceof Error ? error.message : String(error);
+  console.error(details);
+  try {
+    writeFailureSummary(error);
+  } catch (summaryError) {
+    console.error(`Could not write the GitHub Actions failure summary: ${summaryError instanceof Error ? summaryError.message : summaryError}`);
+  }
   process.exitCode = 1;
 }

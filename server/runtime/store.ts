@@ -50,6 +50,7 @@ const assignmentSchema = z.object({
   brief: z.string(),
   doneWhen: z.string().optional(),
   goalRunId: z.string().optional(),
+  sourceMessageId: z.string().min(1).optional(),
   status: z.enum(["queued", "running", "needs_input", "waiting", "resume", "completed", "failed", "cancelled"]),
   outcome: z.enum(["done", "needs_input", "cap_continued", "stalled", "interrupted", "budget", "provider_error", "denied",
     "expired", "stopped", "refused", "duplicate"]).optional(),
@@ -242,6 +243,7 @@ export function openRuntimeStore(path: string): RuntimeStore {
     db.exec("PRAGMA synchronous = NORMAL");
     db.exec("PRAGMA journal_size_limit = 67108864");
     db.exec("PRAGMA temp_store = MEMORY");
+    db.exec("PRAGMA cache_size = -16384");
   }
   db.exec(SCHEMA);
 
@@ -340,7 +342,11 @@ export function openRuntimeStore(path: string): RuntimeStore {
         where.push("assignee_bot_id = ? AND assignee_thread_id = ?");
         params.push(filter.assignee.botId, filter.assignee.threadId);
       }
-      if (filter.assigneeThreadId !== undefined) { where.push("assignee_thread_id = ?"); params.push(filter.assigneeThreadId); }
+      if (filter.assigneeThreadId !== undefined) {
+        // SQLite's unary + keeps this term off assignments_assignee_thread, which also holds the thread's ended rows.
+        where.push(`${filter.nonTerminal ? "+" : ""}assignee_thread_id = ?`);
+        params.push(filter.assigneeThreadId);
+      }
       if (filter.roots) where.push("parent_id IS NULL");
       if (filter.openSince !== undefined) { where.push("(finished_at IS NULL OR finished_at >= ?)"); params.push(filter.openSince); }
       const sql = `SELECT id, json FROM assignments${where.length ? ` WHERE ${where.join(" AND ")}` : ""} ORDER BY created_at, rowid`;

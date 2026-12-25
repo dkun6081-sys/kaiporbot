@@ -6,4 +6,3 @@ export function appLink(id: string): string;
 export function launcherLink(id: string): string;
 /** `{ id, window }` for a Kaipor or legacy app link (a trailing slash allowed, `?window=1` the only query), else null. */
 export function parseAppLink(value: unknown): { id: string; window: boolean } | null;
-export function appLinkFromCommandLine(argv: unknown): { id: string; window: boolean } | null;

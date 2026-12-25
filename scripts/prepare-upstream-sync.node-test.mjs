@@ -59,11 +59,13 @@ function fixture() {
 function runSync(state, name, prList = "[]") {
   const output = path.join(state.root, `${name}.output`);
   const log = path.join(state.root, `${name}.gh.log`);
+  const summary = path.join(state.root, `${name}.summary.md`);
   const env = {
     ...process.env,
     PATH: `${state.ghBin}:${process.env.PATH}`,
     GITHUB_REPOSITORY: "fixture/kaiporbot",
     GITHUB_OUTPUT: output,
+    GITHUB_STEP_SUMMARY: summary,
     GH_LOG: log,
     GH_PR_LIST: prList,
     SYNC_BASE_BRANCH: "kaiporbot/develop",
@@ -71,7 +73,12 @@ function runSync(state, name, prList = "[]") {
     GH_TOKEN: "fixture-token",
   };
   const result = spawnSync(process.execPath, [script], { cwd: state.runner, env, encoding: "utf8" });
-  return { ...result, output: existsSync(output) ? readFileSync(output, "utf8") : "", log: existsSync(log) ? readFileSync(log, "utf8") : "" };
+  return {
+    ...result,
+    output: existsSync(output) ? readFileSync(output, "utf8") : "",
+    log: existsSync(log) ? readFileSync(log, "utf8") : "",
+    summary: existsSync(summary) ? readFileSync(summary, "utf8") : "",
+  };
 }
 
 test("does nothing when the upstream head is already in the downstream base", (t) => {
@@ -123,7 +130,7 @@ test("updates the existing PR branch without force-pushing", (t) => {
 
   assert.equal(updated.status, 0, updated.stderr);
   assert.match(updated.output, /ci_needed=true/);
-  assert.match(updated.log, /pr list .*--head fixture:automation\/upstream-sync-main/);
+  assert.match(updated.log, /pr list .*--head automation\/upstream-sync-main/);
   assert.match(updated.log, /api --method PATCH repos\/fixture\/kaiporbot\/pulls\/12/);
   assert.doesNotMatch(updated.log, /--force/);
   assert.equal(git(state.root, "--git-dir", state.originBare, "show", "automation/upstream-sync-main:later.txt"), "second upstream change");
@@ -186,6 +193,11 @@ test("stops on merge conflicts without pushing a branch or opening a PR", (t) =>
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /shared\.txt/);
   assert.equal(result.log.includes("pr create"), false);
+  assert.match(result.summary, /Upstream sync preparation failed/);
+  assert.match(result.summary, /KaiporBot base: `[^`]+`/);
+  assert.match(result.summary, /OpenMausBot upstream main: `[^`]+`/);
+  assert.match(result.summary, /Required CI dispatch: not run because preparation failed/);
+  assert.match(result.summary, /`shared\.txt`/);
   const remoteRef = spawnSync("git", ["--git-dir", state.originBare, "show-ref", "--verify", "--quiet", "refs/heads/automation/upstream-sync-main"], { encoding: "utf8" });
   assert.notEqual(remoteRef.status, 0);
 });

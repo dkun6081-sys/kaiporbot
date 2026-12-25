@@ -8,6 +8,8 @@ describe("plainErrorLine", () => {
   it.each([
     ["Failed to fetch", "Couldn't reach Kaipor Bot. Check that it's running, then try again."],
     ["NetworkError when attempting to fetch resource.", "Couldn't reach Kaipor Bot. Check that it's running, then try again."],
+    ["fetch failed", "The connection dropped. Try again."],
+    ["TypeError: fetch failed", "The connection dropped. Try again."],
     ["The operation was aborted due to timeout", "That took too long. Try again."],
     ["502 Bad Gateway", "Something went wrong on the other end. Try again."],
     ["500 Internal Server Error", "Something went wrong on the other end. Try again."],

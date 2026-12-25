@@ -126,6 +126,26 @@ describe("the chat's status line", () => {
 });
 
 describe("live events supervisor", () => {
+  it.each([true, false])("keeps a hidden desktop retry independent of page timers and respects stop=%s", async stopped => {
+    const test = harness({ visible: false });
+    let wake!: () => void;
+    const retryDelay = vi.fn(() => new Promise<void>(resolve => { wake = resolve; }));
+    vi.stubGlobal("window", { ogb: { platform: "linux", retryDelay } });
+    const stop = openLiveEvents({ onFrame: vi.fn(), onSnapshotRequired: async () => true }, test.platform);
+    try {
+      test.sources[0].open();
+      test.sources[0].error();
+      expect(retryDelay).toHaveBeenCalledWith(500);
+      if (stopped) stop();
+      wake();
+      await Promise.resolve();
+      expect(test.sources).toHaveLength(stopped ? 1 : 2);
+      vi.advanceTimersByTime(600);
+      expect(test.sources).toHaveLength(stopped ? 1 : 2);
+      expect(test.platform.isVisible()).toBe(false);
+    } finally { stop(); }
+  });
+
   it("retries immediately with its saved cursor, cancels backoff, and removes the retry listener on stop", () => {
     const test = harness();
     vi.stubGlobal("window", {
@@ -636,6 +656,55 @@ describe("live events supervisor", () => {
     stop();
   });
 
+  it.each(["dropped", "stale"])("receives notifications after a %s stream recovers on a hidden desktop", async (loss) => {
+    const test = harness({ visible: false });
+    vi.stubGlobal("window", Object.assign(test.windowTarget, { ogb: { platform: "linux" } }));
+    const onFrame = vi.fn();
+    const stop = openLiveEvents(
+      { onFrame, onSnapshotRequired: async () => true, staleMs: 1_000, retryMinMs: 100 },
+      { ...test.platform, asleepElsewhere: async () => false },
+    );
+    try {
+      test.sources[0].open();
+      if (loss === "dropped") test.sources[0].error();
+      else test.setNow(1_000);
+      await vi.advanceTimersByTimeAsync(loss === "dropped" ? 100 : 500);
+      expect(test.sources).toHaveLength(2);
+      test.sources[1].open();
+      test.sources[1].message({ kind: "notify" });
+      expect(onFrame).toHaveBeenCalledWith({ kind: "notify" });
+    } finally {
+      stop();
+    }
+  });
+
+  it("waits for the network and checks Cloud sleep before a hidden desktop reconnects", async () => {
+    const test = harness({ visible: false });
+    vi.stubGlobal("window", Object.assign(test.windowTarget, { ogb: { platform: "linux" } }));
+    const asleepElsewhere = vi.fn(async () => true);
+    const stop = openLiveEvents(
+      { onFrame: vi.fn(), onSnapshotRequired: async () => true },
+      { ...test.platform, asleepElsewhere },
+    );
+    try {
+      test.setOnline(false);
+      test.sources[0].error();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(asleepElsewhere).not.toHaveBeenCalled();
+      expect(test.sources).toHaveLength(1);
+      test.setOnline(true);
+      test.windowTarget.emit("focus");
+      test.windowTarget.emit("omb:retry-live-events");
+      test.windowTarget.emit("online");
+      await Promise.resolve();
+      expect(asleepElsewhere).toHaveBeenCalledWith(false);
+      expect(livePhase()).toBe("asleep");
+      expect(test.sources).toHaveLength(1);
+    } finally {
+      stop();
+    }
+  });
+
   it("does not churn a suspended hidden stream and recovers once visible", () => {
     const test = harness({ visible: false });
     const stop = openLiveEvents(
@@ -902,6 +971,68 @@ describe("the WebSocket feed", () => {
     expect(h.sockets[0]!.close).toHaveBeenCalledOnce();
     expect(h.sources).toHaveLength(0);
     stop();
+  });
+
+  /** The page's main thread is busy for `ms`: a timer that comes due runs once, and what it sets counts from the end. */
+  function busyFor(ms: number) {
+    const freeAt = Date.now() + ms;
+    const schedule = globalThis.setTimeout;
+    const spy = vi.spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void, delay = 0) =>
+      schedule(run, freeAt - Date.now() + delay)) as typeof setTimeout);
+    vi.advanceTimersByTime(ms);
+    spy.mockRestore();
+  }
+
+  it.each([[[20_000]], [[1_300, 300, 650, 1_100, 600, 1_100]]])("keeps a socket whose hello waited while the page was busy for %j ms", (stretches) => {
+    const h = socketHarness();
+    const onOpen = vi.fn();
+    const onError = vi.fn();
+    const stop = openLiveEvents({ onFrame: vi.fn(), onOpen, onError, onSnapshotRequired: async () => true }, { ...h.platform, now: Date.now });
+    for (const ms of stretches) {
+      busyFor(ms);
+      vi.advanceTimersByTime(10);
+    }
+    h.sockets[0]!.message({ kind: "hello", cursor: "epoch:1", resumed: true });
+    vi.advanceTimersByTime(5_000);
+    expect(onOpen).toHaveBeenCalledOnce();
+    expect(onError).not.toHaveBeenCalled();
+    expect(h.sockets).toHaveLength(1);
+    expect(h.sockets[0]!.close).not.toHaveBeenCalled();
+    expect(h.sources).toHaveLength(0);
+    stop();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("gives up a silent socket once the page has been free for the hello budget, and falls back to the event stream", () => {
+    const h = socketHarness();
+    const stop = openLiveEvents({ onFrame: vi.fn(), onSnapshotRequired: async () => true }, { ...h.platform, now: Date.now });
+    busyFor(20_000);
+    vi.advanceTimersByTime(2_749);
+    expect(h.sockets[0]!.close).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(h.sockets[0]!.close).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(500);
+    expect(h.sockets).toHaveLength(1);
+    expect(h.sources).toHaveLength(1);
+    stop();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("takes one slice at most from the hello budget for a busy stretch that ends hidden", () => {
+    const h = socketHarness();
+    const stop = openLiveEvents({ onFrame: vi.fn(), onSnapshotRequired: async () => true }, { ...h.platform, now: Date.now });
+    vi.setSystemTime(Date.now() + 20_000);
+    h.setVisible(false);
+    h.documentTarget.emit("visibilitychange");
+    h.setVisible(true);
+    h.documentTarget.emit("visibilitychange");
+    expect(h.sockets).toHaveLength(1);
+    vi.advanceTimersByTime(2_749);
+    expect(h.sockets[0]!.close).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(h.sockets[0]!.close).toHaveBeenCalledOnce();
+    stop();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("clears the handshake timer after hello and releases all timers on close", async () => {
