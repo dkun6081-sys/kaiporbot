@@ -1,6 +1,7 @@
 {
   "title": "Connections",
   "pages": [
+    "lark",
     "google",
     "github-sign-in",
     "mcp",

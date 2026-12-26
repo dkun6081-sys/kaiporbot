@@ -38,6 +38,7 @@ import { TelegramConnection, useTelegram } from "./TelegramConnection";
 import { EmailCard } from "./EmailCard";
 import { ICloudCalendarCard } from "./ICloudCalendarCard";
 import { PostizCard } from "./PostizCard";
+import { ChinaSocialCard } from "./ChinaSocialCard";
 import { GOOGLE_CARD_SEARCH, GoogleCard } from "./GoogleCard";
 import { POSTIZ_CATALOG_CARD, POSTIZ_SEARCH } from "@/lib/postiz";
 import { X_CARD_SEARCH, XCard } from "./XCard";
@@ -443,6 +444,12 @@ export function PluginsPanel({ paged = false }: { paged?: boolean } = {}) {
   const showGithub = githubShown && (!search || `${GITHUB_CARD_SEARCH} ${t("githubSignIn.pitch")}`.toLowerCase().includes(search.toLowerCase().trim())) && (listing === "all" || (listing === "connected" && githubSignedIn === true));
   const showGoogle = (!search || `${GOOGLE_CARD_SEARCH} ${t("google.description")}`.toLowerCase().includes(search.toLowerCase().trim())) && (listing === "all" || (listing === "connected" && googleConnected !== false));
   const showPostiz = (!search || `${POSTIZ_SEARCH} ${t("postiz.description")}`.toLowerCase().includes(search.toLowerCase().trim())) && (listing === "all" || (listing === "connected" && postizConnected !== false));
+  const showDouyin = listing === "all" && (!category || searching)
+    && matchesCatalogSearch(`douyin 抖音 ${t("chinaSocial.douyin.title")} ${t("chinaSocial.douyin.description")}`, search);
+  const showChannels = listing === "all" && (!category || searching)
+    && matchesCatalogSearch(`channels wechat 微信 视频号 ${t("chinaSocial.channels.title")} ${t("chinaSocial.channels.description")}`, search);
+  const showXiaohongshu = listing === "all" && (!category || searching)
+    && matchesCatalogSearch(`xiaohongshu rednote 小红书 ${t("chinaSocial.xiaohongshu.title")} ${t("chinaSocial.xiaohongshu.description")}`, search);
   const activeApp = useCallback((slug: string) => hasActiveConnection(status[slug]), [status]);
   const signedOut = useMemo(() => listing === "connected" ? matching.filter((card) => isConnected(card.slug) && !activeApp(card.slug)) : [], [listing, matching, isConnected, activeApp]);
   const visible = useMemo(() => (listing === "connected" ? matching.filter((card) => activeApp(card.slug)) : matching)
@@ -481,7 +488,7 @@ export function PluginsPanel({ paged = false }: { paged?: boolean } = {}) {
   const postizHere = showPostiz && (!inCategoryView || inCategory(POSTIZ_CATALOG_CARD, category));
   const hostedHere = (id: HostedMcpAppId) => shownHosted.has(id) && (!inCategoryView || hostedCategories.get(id) === category);
   const githubHere = showGithub && (!inCategoryView || inCategory({ slug: "github", categories: GITHUB_CARD_CATEGORIES }, category));
-  const nativeCardsShown = showTelegram || (!inCategoryView && (shownHosted.size > 0 || showEmail || showICloud || showX || showGoogle)) || HOSTED_MCP_APPS.some((app) => hostedHere(app.id)) || postizHere || githubHere || (filter === "connected" && ownServers.some((server) => server.enabled && ownServerShown(server)));
+  const nativeCardsShown = showTelegram || (!inCategoryView && (shownHosted.size > 0 || showEmail || showICloud || showX || showGoogle)) || HOSTED_MCP_APPS.some((app) => hostedHere(app.id)) || postizHere || showDouyin || showChannels || showXiaohongshu || githubHere || (filter === "connected" && ownServers.some((server) => server.enabled && ownServerShown(server)));
   const categoryCards = useMemo(() => inCategoryView ? visible.filter((card) => inCategory(card, category)) : visible, [inCategoryView, visible, category]);
   const sectioned = filter === "all" && !searching && category === null;
   const sections = useMemo(() => sectioned ? catalogSections(visible, activeApp, ranked.inline) : [], [sectioned, visible, activeApp, ranked]);
@@ -806,6 +813,9 @@ export function PluginsPanel({ paged = false }: { paged?: boolean } = {}) {
                 <div data-native-card="email" className={showEmail && !inCategoryView ? "contents" : "hidden"}><EmailCard refreshKey={cardsRefresh} onConnection={setEmailConnected} /></div>
                 <div data-native-card="icloudcalendar" className={showICloud && !inCategoryView ? "contents" : "hidden"}><ICloudCalendarCard refreshKey={cardsRefresh} onConnection={setICloudConnected} /></div>
                 <div data-native-card="postiz" className={postizHere ? "contents" : "hidden"}><PostizCard refreshKey={cardsRefresh} onConnection={setPostizConnected} /></div>
+                <div data-native-card="douyin" className={showDouyin ? "contents" : "hidden"}><ChinaSocialCard platform="douyin" /></div>
+                <div data-native-card="channels" className={showChannels ? "contents" : "hidden"}><ChinaSocialCard platform="channels" /></div>
+                <div data-native-card="xiaohongshu" className={showXiaohongshu ? "contents" : "hidden"}><ChinaSocialCard platform="xiaohongshu" /></div>
                 {tileWindow.render(renderTile)}
               </AppsSection>
               {signedOut.length > 0 && (

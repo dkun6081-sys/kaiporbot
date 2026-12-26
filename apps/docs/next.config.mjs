@@ -45,6 +45,7 @@ const MOVED = {
 /** @type {import('next').NextConfig} */
 const config = {
   reactStrictMode: true,
+  experimental: { agentUpgrade: 'security' },
   redirects() {
     return Object.entries(MOVED).map(([from, to]) => ({ source: `/docs/${from}`, destination: `/docs/${to}`, permanent: true }));
   },

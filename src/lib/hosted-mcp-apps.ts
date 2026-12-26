@@ -1,4 +1,4 @@
-import { Blocks, Clapperboard, CreditCard, Mail, PhoneCall, RadioTower, Smartphone, type LucideIcon } from "lucide-react";
+import { Blocks, Clapperboard, CreditCard, FileText, Mail, PhoneCall, RadioTower, Smartphone, type LucideIcon } from "lucide-react";
 
 import adplugLogo from "@/assets/adplug/logo.png";
 import bubblavLogo from "@/assets/bubblav/logo.png";
@@ -170,6 +170,16 @@ export const HOSTED_MCP_APPS = [
     description: "klingAiCn.description",
     notice: "klingAiCn.notice",
     keywords: "kling klingai kling-ai-cn china kling 4.5 preview 可灵 4.5 preview ai image video audio generate generation picture clip film omni motion control",
+  },
+  {
+    id: "feishu",
+    label: "Feishu (Lark)",
+    url: "https://mcp.feishu.cn/mcp",
+    icon: { glyph: FileText },
+    category: "productivity",
+    description: "feishu.description",
+    notice: "feishu.notice",
+    keywords: "feishu lark 飞书 docs documents messages messaging group chat calendar base spreadsheet drive official mcp",
   },
   {
     id: "composio-connect",
