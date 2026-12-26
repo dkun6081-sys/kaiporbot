@@ -1,0 +1,18 @@
+---
+title: Feishu (Lark)
+description: Connect a Feishu account so bots can use Feishu tools.
+icon: PlugZap
+---
+
+KaiporBot connects to Feishu's official remote MCP service over HTTPS and uses Feishu OAuth. You do not need a Composio project key or the App ID and App Secret of a separate Feishu app for this connection.
+
+## Connect Feishu
+
+1. Open **Connected apps** and search for **Feishu** or **Lark**.
+2. Choose **Connect** and sign in to Feishu in the authorization page.
+3. Review the tools Feishu offers for your account and authorize the ones you want to use.
+4. In each bot's **Access** settings, allow Feishu for that bot. Account connection and bot access are separate.
+
+Feishu's available tools depend on the account and the controls set by the Feishu enterprise administrator. On December 26, 2026, the service requested OAuth scopes for reading users, groups, and messages, as well as creating or editing Docs and adding comments. Review the live consent screen before authorizing. The Feishu enterprise administrator may need to install or enable the official Feishu MCP app in the tenant before members can authorize it. Normal KaiporBot approvals still apply to actions that change or send data.
+
+This connection lets a KaiporBot bot call Feishu tools. It does not make the bot receive and reply to messages inside your separate Feishu store app. That requires a message-event receiver.

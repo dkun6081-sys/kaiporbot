@@ -15161,5 +15161,15 @@
   "sidebar.unreadFilter.count": "Unread, {count}",
   "sidebar.unreadFilter.empty": "All read",
   "sidebar.unreadFilter.label": "Unread",
-  "sidebar.unreadFilter.rooms": "Rooms"
+  "sidebar.unreadFilter.rooms": "Rooms",
+  "feishu.description": "Search and work with Feishu docs, messages, group chats, and the tools Feishu makes available to your account.",
+  "feishu.notice": "Connect with Feishu OAuth. The current consent includes reading users, groups, and messages, plus creating or editing documents and adding comments. Your Feishu administrator may need to install or enable the official MCP app. Feishu controls account consent; your bots need separate access under Bot access, and KaiporBot approvals still apply to actions that change data.",
+  "chinaSocial.manualStatus": "Official page · you review and publish",
+  "chinaSocial.openOfficial": "Open creator page",
+  "chinaSocial.douyin.title": "Douyin",
+  "chinaSocial.douyin.description": "Open Douyin’s official creator page from KaiporBot; review, upload and publish there yourself. This shortcut does not connect a Douyin account or grant API posting access.",
+  "chinaSocial.channels.title": "WeChat Channels",
+  "chinaSocial.channels.description": "Open the official Channels workspace from KaiporBot; review, upload and publish there yourself. This shortcut does not connect a Channels account or grant ordinary video API access.",
+  "chinaSocial.xiaohongshu.title": "Xiaohongshu",
+  "chinaSocial.xiaohongshu.description": "Open Xiaohongshu’s official creator page from KaiporBot; review, upload and publish there yourself. This shortcut does not connect an account or grant note publishing API access."
 }
