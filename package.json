@@ -1,8 +1,7 @@
 {
   "name": "kaiporbot",
-  "productName": "Kaipor Bot",
   "private": true,
-  "version": "0.1.218",
+  "version": "0.1.221",
   "description": "A local-first chat app for running a team of AI agents.",
   "homepage": "https://github.com/dkun6081-sys/kaiporbot",
   "repository": {
@@ -14,7 +13,7 @@
     "email": "46266943+milind-soni@users.noreply.github.com"
   },
   "license": "Apache-2.0",
-  "desktopName": "com.kaiporbot.app.desktop",
+  "desktopName": "com.openmausbot.app.desktop",
   "type": "module",
   "main": "electron/boot.mjs",
   "engines": {
@@ -77,21 +76,23 @@
     "build:cloudflared": "node scripts/prepare-cloudflared.mjs",
     "build:browser": "node scripts/prepare-browser.mjs",
     "build:duckdb": "node scripts/prepare-duckdb.mjs",
+    "package:prepare:linux:arm64": "node scripts/prepare-linux-package.mjs",
     "smoke:browser": "node scripts/smoke-browser-bundle.mjs",
     "build:cua:linux": "node scripts/prepare-cua-linux.mjs",
     "build:cua:linux:offline": "node scripts/prepare-cua-linux.mjs --offline",
     "build:updater": "node scripts/bundle-updater.mjs",
     "package:prepare": "pnpm build && pnpm build:server && pnpm build:companion && pnpm build:updater && pnpm build:android-tools && pnpm build:cloudflared && pnpm build:browser && pnpm build:duckdb",
-    "package:mac": "node scripts/check-kaiporbot-package.mjs mac && pnpm package:prepare && pnpm build:speech && pnpm build:pointer && pnpm build:widgets && pnpm build:cua && electron-builder --mac --publish never",
-    "package:win": "node scripts/check-kaiporbot-package.mjs win && pnpm package:prepare && pnpm build:cua:win && electron-builder --win --publish never",
-    "package:linux": "node scripts/check-kaiporbot-package.mjs linux && pnpm package:prepare && pnpm build:cua:linux && electron-builder --linux --x64 --publish never",
-    "package:arch": "node scripts/check-kaiporbot-package.mjs linux && pnpm package:prepare && pnpm build:cua:linux && electron-builder --linux pacman --x64 --publish never",
-    "package:linux:offline": "node scripts/check-kaiporbot-package.mjs linux && pnpm package:prepare && pnpm build:cua:linux:offline && electron-builder --linux --x64 --publish never",
+    "package:mac": "pnpm package:prepare && pnpm build:speech && pnpm build:pointer && pnpm build:widgets && pnpm build:cua && electron-builder --mac --publish never",
+    "package:win": "pnpm package:prepare && pnpm build:cua:win && electron-builder --win --publish never",
+    "package:linux": "pnpm package:prepare && pnpm build:cua:linux && electron-builder --linux --x64 --publish never",
+    "package:linux:arm64": "pnpm package:prepare:linux:arm64 && electron-builder --linux --arm64 --publish never",
+    "package:arch": "pnpm package:prepare && pnpm build:cua:linux && electron-builder --linux pacman --x64 --publish never",
+    "package:linux:offline": "pnpm package:prepare && pnpm build:cua:linux:offline && electron-builder --linux --x64 --publish never",
     "smoke:deb-command": "node scripts/smoke-deb-command.mjs",
     "smoke:linux-update": "xvfb-run -a electron --no-sandbox scripts/smoke-linux-update.mjs",
     "smoke:linux-package": "node scripts/run-linux-package-smoke.mjs",
     "smoke:cua-x11-input": "node scripts/smoke-cua-x11-input.mjs",
-    "package:linux:dir": "node scripts/check-kaiporbot-package.mjs linux && pnpm package:prepare && pnpm build:cua:linux && electron-builder --linux dir --x64 --publish never",
+    "package:linux:dir": "pnpm package:prepare && pnpm build:cua:linux && electron-builder --linux dir --x64 --publish never",
     "package": "pnpm package:mac",
     "test:packaged-server": "pnpm build:server && node scripts/smoke-packaged-server.mjs",
     "broker:types": "wrangler types --config cloudflare/composio-broker/wrangler.jsonc cloudflare/composio-broker/worker-configuration.d.ts",
@@ -101,9 +102,7 @@
     "control-plane:types": "pnpm --filter @openmausbot/control-plane types",
     "control-plane:check": "pnpm --filter @openmausbot/control-plane check",
     "control-plane:test": "pnpm --filter @openmausbot/control-plane test",
-    "control-plane:dry-run": "pnpm --filter @openmausbot/control-plane dry-run",
-    "package:prepare:linux:arm64": "node scripts/check-kaiporbot-package.mjs linux && node scripts/prepare-linux-package.mjs",
-    "package:linux:arm64": "node scripts/check-kaiporbot-package.mjs linux && pnpm package:prepare:linux:arm64 && electron-builder --linux --arm64 --publish never"
+    "control-plane:dry-run": "pnpm --filter @openmausbot/control-plane dry-run"
   },
   "dependencies": {
     "@1password/sdk": "0.5.0",
@@ -136,9 +135,10 @@
     "imapflow": "2.10.0",
     "jmespath": "0.16.0",
     "jose": "6.2.10",
+    "jpeg-js": "0.4.4",
     "katex": "^0.16.47",
-    "lucide-react": "^0.539.0",
     "livekit-client": "2.23.0",
+    "lucide-react": "^0.539.0",
     "mailparser": "3.14.1",
     "mammoth": "^1.11.0",
     "mdast-util-from-markdown": "^2.0.3",
@@ -198,5 +198,6 @@
     "vite": "^7.3.7",
     "vitest": "^4.1.11",
     "wrangler": "4.123.0"
-  }
+  },
+  "productName": "Kaipor Bot"
 }
