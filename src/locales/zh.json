@@ -13234,5 +13234,15 @@
   "hindsightOffer.title": "让你的机器人拥有长期记忆",
   "hindsightOffer.body": "我们的合作伙伴 Hindsight 会记住每次聊天中的要点，让你的机器人从上次停下的地方继续。",
   "hindsightOffer.setUp": "设置",
-  "voice.microphone.lost": "你选的麦克风已断开连接，所以通话听不到你。请重新接上，或在设置中选择其他麦克风，然后重新开始通话。"
+  "voice.microphone.lost": "你选的麦克风已断开连接，所以通话听不到你。请重新接上，或在设置中选择其他麦克风，然后重新开始通话。",
+  "feishu.description": "通过飞书官方连接器搜索和处理文档、消息、群聊，以及飞书向你的账号开放的工具。",
+  "feishu.notice": "使用飞书 OAuth 登录。当前授权范围包含读取用户、群组和消息，以及创建或编辑文档、添加评论。组织管理员可能需要先安装或启用飞书官方 MCP 应用。飞书负责账号授权；还需在「机器人访问权限」中单独允许机器人使用，KaiporBot 对数据变更操作的审批仍然生效。",
+  "chinaSocial.manualStatus": "官方创作页面 · 由你检查并发布",
+  "chinaSocial.openOfficial": "打开创作平台",
+  "chinaSocial.douyin.title": "抖音",
+  "chinaSocial.douyin.description": "从 KaiporBot 打开抖音官方创作页；你在抖音检查并手动上传、发布。此入口不连接抖音账号，也不代表已获 API 投稿权限。",
+  "chinaSocial.channels.title": "微信视频号",
+  "chinaSocial.channels.description": "从 KaiporBot 打开视频号官方工作台；你在工作台检查并手动上传、发布。此入口不连接视频号账号，也不代表已获普通短视频 API 权限。",
+  "chinaSocial.xiaohongshu.title": "小红书",
+  "chinaSocial.xiaohongshu.description": "从 KaiporBot 打开小红书官方创作页；你在小红书检查并手动上传、发布。此入口不连接账号，也不代表已获笔记发布 API 权限。"
 }

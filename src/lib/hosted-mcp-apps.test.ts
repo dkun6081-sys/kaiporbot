@@ -71,6 +71,18 @@ describe("hosted MCP apps", () => {
     for (const app of HOSTED_MCP_APPS) if ("key" in app) expect(app.key.url).toMatch(/^https:\/\//);
   });
 
+  it("offers Feishu's official remote MCP service through OAuth, without an app key", () => {
+    const app = HOSTED_MCP_APPS.find((candidate) => candidate.id === "feishu")!;
+    expect(app).toMatchObject({
+      label: "Feishu (Lark)",
+      url: "https://mcp.feishu.cn/mcp",
+      category: "productivity",
+      description: "feishu.description",
+      notice: "feishu.notice",
+    });
+    expect("key" in app).toBe(false);
+  });
+
   it("offers the person's own Composio account as one MCP server, apart from the built-in bridge", () => {
     const app = HOSTED_MCP_APPS.find((candidate) => candidate.id === "composio-connect")!;
     expect(app).toMatchObject({ label: "Composio Connect", url: "https://connect.composio.dev/mcp" });
