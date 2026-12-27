@@ -743,7 +743,7 @@ describe("Apps pop-up", () => {
     expect(tiles(html)).toEqual(["mailchimp"]);
     fixture.overrides.set(CATEGORY, "Productivity");
     ({ html } = render());
-    expect(html).not.toContain("data-hosted-app=");
+    expect([...html.matchAll(/data-hosted-app="([^"]*)"/g)].map((match) => match[1])).toEqual(["feishu"]);
   });
 
   it("drops an app from Suggested once it is connected, and leaves the section out when nothing is left", () => {

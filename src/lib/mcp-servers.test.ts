@@ -66,7 +66,7 @@ describe("shared MCP inventory", () => {
     const { updateMcpServers, useMcpServers } = await import("./mcp-servers");
     updateMcpServers([{ name: "work", type: "http", enabled: true, url: "https://tenant.kingdee.com/mcp" }]);
     const stored = useMcpServers().servers!;
-    expect(stored).toEqual([{ name: "work", enabled: true, finance: true }]);
+    expect(stored).toEqual([{ name: "work", enabled: true, finance: true, host: "tenant.kingdee.com" }]);
     expect(mcpSwitch([...stored, notes], null, "notes")).toEqual([]);
   });
 
@@ -98,7 +98,7 @@ describe("shared MCP inventory", () => {
   it("stores the verified hosted app identity without retaining its URL", async () => {
     const { updateMcpServers, useMcpServers } = await import("./mcp-servers");
     updateMcpServers([{ name: "gitee", type: "http", url: "https://api.gitee.com/mcp", enabled: true }]);
-    expect(useMcpServers().servers).toEqual([{ name: "gitee", enabled: true, hostedApp: "gitee" }]);
+    expect(useMcpServers().servers).toEqual([{ name: "gitee", enabled: true, hostedApp: "gitee", host: "api.gitee.com" }]);
   });
 
   it("publishes mutation results and ignores reads started before the write", async () => {
