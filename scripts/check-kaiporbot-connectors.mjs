@@ -23,17 +23,35 @@ for (const entry of manifest.connectors) {
 }
 const missing = [...expectedIds].filter((id) => !byId.has(id));
 const stale = [...byId.keys()].filter((id) => !expectedIds.has(id));
+if (manifest.sourceBaseline?.version !== "0.1.218" || manifest.sourceBaseline?.packageVersion !== "0.1.218"
+  || manifest.sourceBaseline?.commit !== "1ce53a3d762b085f0de5bf14168a1119036e88fb") {
+  throw new Error("Connector inventory does not name the verified 0.1.218 product baseline.");
+}
 const baselineIds = manifest.sourceBaseline?.connectorIds;
 if (!Array.isArray(baselineIds) || new Set(baselineIds).size !== baselineIds.length) {
-  throw new Error("Connector inventory must list unique IDs from the source baseline.");
+  throw new Error("Connector inventory must list unique IDs from the 0.1.218 baseline.");
 }
 const baselineMissing = baselineIds.filter((id) => !byId.has(id));
+const supplemental = manifest.supplementalLocalSources;
 const candidateAdditions = manifest.candidateAdditions;
-if (!Array.isArray(candidateAdditions) || candidateAdditions.some((id) => !byId.has(id))) {
-  throw new Error("Candidate additions are missing from the connector inventory.");
+if (!Array.isArray(supplemental) || supplemental.length !== 1
+  || supplemental[0]?.ref !== "feature/finance-app-onboarding"
+  || supplemental[0]?.commit !== "73c2516d2a29f5314aa5d9825cde43b6cee53de6"
+  || !Array.isArray(supplemental[0]?.connectorIds)) {
+  throw new Error("Connector inventory does not list the verified supplemental local source.");
 }
-if (missing.length || stale.length || baselineMissing.length) {
-  throw new Error(`Connector inventory mismatch. Missing: ${missing.join(", ") || "none"}; stale: ${stale.join(", ") || "none"}; baseline missing: ${baselineMissing.join(", ") || "none"}.`);
+const supplementalIds = supplemental[0].connectorIds;
+if (JSON.stringify([...supplementalIds].sort()) !== JSON.stringify(["gitee", "kingdee-xingchen", "yonyou"])) {
+  throw new Error("The supplemental local connector IDs differ from the reviewed source.");
+}
+if (!Array.isArray(candidateAdditions) || JSON.stringify([...candidateAdditions].sort()) !== JSON.stringify([...supplementalIds].sort())) {
+  throw new Error("Candidate additions must equal the supplemental local connector IDs.");
+}
+const expectedBaselineUnion = new Set([...baselineIds, ...supplementalIds]);
+const unaccounted = [...expectedIds].filter((id) => !expectedBaselineUnion.has(id));
+const unexpected = [...expectedBaselineUnion].filter((id) => !expectedIds.has(id));
+if (missing.length || stale.length || baselineMissing.length || unaccounted.length || unexpected.length) {
+  throw new Error(`Connector inventory mismatch. Missing: ${missing.join(", ") || "none"}; stale: ${stale.join(", ") || "none"}; baseline missing: ${baselineMissing.join(", ") || "none"}; unaccounted source IDs: ${unaccounted.join(", ") || "none"}; source IDs absent from app registrations: ${unexpected.join(", ") || "none"}.`);
 }
 
 const expectedRegistries = new Map([
@@ -59,4 +77,4 @@ for (const [id, [path, marker]] of expectedRegistries) {
   const entry = registries.get(id);
   if (entry.source !== path || entry.marker !== marker) throw new Error(`Registry ${id} has a mismatched source marker.`);
 }
-console.log(`KaiporBot connector inventory OK: ${baselineIds.length} baseline IDs retained, ${candidateAdditions.length} candidate additions, ${byId.size} concrete app IDs, and ${registries.size} runtime registries at ${manifest.candidateVersion}.`);
+console.log(`KaiporBot 0.1.218 inventory OK: ${baselineIds.length} release IDs retained, ${candidateAdditions.length} supplemental local IDs preserved, ${byId.size} concrete app IDs, and ${registries.size} runtime registries in 0.1.221.`);

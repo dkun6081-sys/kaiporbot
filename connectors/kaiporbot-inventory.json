@@ -400,9 +400,10 @@
     }
   ],
   "sourceBaseline": {
-    "ref": "feature/finance-app-onboarding",
-    "commit": "73c2516d2a29f5314aa5d9825cde43b6cee53de6",
-    "upstreamTarget": "OpenMausBot v0.1.221",
+    "version": "0.1.218",
+    "source": "PR #15 release/kaiporbot-0.1.218-four-apps",
+    "commit": "1ce53a3d762b085f0de5bf14168a1119036e88fb",
+    "packageVersion": "0.1.218",
     "connectorIds": [
       "adplug",
       "adplug-google-ads",
@@ -415,14 +416,15 @@
       "agentmail",
       "agentphone",
       "bubblav",
+      "channels",
       "composio-connect",
+      "douyin",
       "email",
-      "gitee",
+      "feishu",
       "github",
       "google",
       "higgsfield",
       "icloudcalendar",
-      "kingdee-xingchen",
       "kling-ai",
       "kling-ai-cn",
       "poppy",
@@ -432,7 +434,7 @@
       "vapi",
       "whop",
       "x",
-      "yonyou"
+      "xiaohongshu"
     ]
   },
   "registries": [
@@ -456,9 +458,19 @@
     }
   ],
   "candidateAdditions": [
-    "channels",
-    "douyin",
-    "feishu",
-    "xiaohongshu"
+    "gitee",
+    "kingdee-xingchen",
+    "yonyou"
+  ],
+  "supplementalLocalSources": [
+    {
+      "ref": "feature/finance-app-onboarding",
+      "commit": "73c2516d2a29f5314aa5d9825cde43b6cee53de6",
+      "connectorIds": [
+        "gitee",
+        "kingdee-xingchen",
+        "yonyou"
+      ]
+    }
   ]
 }
