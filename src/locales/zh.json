@@ -13244,5 +13244,6 @@
   "chinaSocial.channels.title": "微信视频号",
   "chinaSocial.channels.description": "从 KaiporBot 打开视频号官方工作台；你在工作台检查并手动上传、发布。此入口不连接视频号账号，也不代表已获普通短视频 API 权限。",
   "chinaSocial.xiaohongshu.title": "小红书",
-  "chinaSocial.xiaohongshu.description": "从 KaiporBot 打开小红书官方创作页；你在小红书检查并手动上传、发布。此入口不连接账号，也不代表已获笔记发布 API 权限。"
+  "chinaSocial.xiaohongshu.description": "从 KaiporBot 打开小红书官方创作页；你在小红书检查并手动上传、发布。此入口不连接账号，也不代表已获笔记发布 API 权限。",
+  "keys.label.kaiporTts": "Kaipor 中转站语音密钥"
 }

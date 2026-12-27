@@ -41,6 +41,12 @@ export const CREDENTIAL_TARGETS = {
     placeholder: "Paste your Fish Audio API key",
     helpUrl: "https://fish.audio/app/api-keys/",
   },
+  kaiporTtsKey: {
+    label: "Kaipor relay speech API key",
+    description: "Enables the shared Kaipor speech relay for spoken replies.",
+    placeholder: "Paste your Kaipor relay API key",
+    helpUrl: "https://open.kaipor.com/docs",
+  },
   openaiImageApiKey: {
     label: "OpenAI API key",
     description: "Used to generate images in chats and bot avatars when OpenAI is the image provider.",
@@ -140,7 +146,7 @@ export type CredentialConfig = {
   xai?: { key?: string };
   box?: { token?: string };
   opencodeGo?: { apiKey?: string };
-  tts?: { key?: string; fishKey?: string; geminiKey?: string };
+  tts?: { key?: string; fishKey?: string; geminiKey?: string; kaiporKey?: string };
   imageGen?: { key?: string };
   composio?: { apiKey?: string };
   openai?: { key?: string };
@@ -203,6 +209,8 @@ export function credentialConfigPatch(id: ConfigCredentialTargetId, value: strin
       return { tts: { geminiKey: value } };
     case "fishAudioKey":
       return { tts: { fishKey: value } };
+    case "kaiporTtsKey":
+      return { tts: { kaiporKey: value } };
     case "openaiImageApiKey":
       return { imageGen: { key: value } };
     case "composioApiKey":
@@ -247,6 +255,8 @@ export function credentialIsConfigured(config: CredentialConfig, id: CredentialT
       return Boolean(config.tts?.geminiKey);
     case "fishAudioKey":
       return Boolean(config.tts?.fishKey);
+    case "kaiporTtsKey":
+      return Boolean(config.tts?.kaiporKey);
     case "openaiImageApiKey":
       return Boolean(config.imageGen?.key);
     case "onePasswordToken":

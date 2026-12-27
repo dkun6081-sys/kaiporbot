@@ -15171,5 +15171,6 @@
   "chinaSocial.channels.title": "WeChat Channels",
   "chinaSocial.channels.description": "Open the official Channels workspace from KaiporBot; review, upload and publish there yourself. This shortcut does not connect a Channels account or grant ordinary video API access.",
   "chinaSocial.xiaohongshu.title": "Xiaohongshu",
-  "chinaSocial.xiaohongshu.description": "Open Xiaohongshu’s official creator page from KaiporBot; review, upload and publish there yourself. This shortcut does not connect an account or grant note publishing API access."
+  "chinaSocial.xiaohongshu.description": "Open Xiaohongshu’s official creator page from KaiporBot; review, upload and publish there yourself. This shortcut does not connect an account or grant note publishing API access.",
+  "keys.label.kaiporTts": "Kaipor relay speech key"
 }

@@ -9,6 +9,7 @@ import * as fish from "./fish.ts";
 import * as gemini from "./gemini.ts";
 import * as deepseek from "./deepseek.ts";
 import * as systemVoices from "./system-voices.ts";
+import * as kaipor from "./kaipor.ts";
 
 import * as cartesia from "./cartesia.ts";
 import { voiceProviders, type VoiceProvider } from "./config.ts";
@@ -54,6 +55,7 @@ export function providerConfigured(cfg: AppConfig): boolean {
   const provider = voiceProvider(cfg);
   if (provider === "gemini") return Boolean(geminiKey(cfg));
   if (provider === "cartesia") return Boolean(cfg.tts?.cartesiaKey);
+  if (provider === "kaipor") return Boolean(cfg.tts?.kaiporKey);
   if (provider === "openai") return Boolean(cfg.openai?.key);
   if (provider === "deepseek") return Boolean(cfg.deepseek?.key);
   if (provider === "xai") return Boolean(cfg.xai?.key);
@@ -72,6 +74,7 @@ export function voiceConfigured(cfg: AppConfig): boolean {
   const provider = voiceProvider(cfg);
   if (provider === "gemini") return Boolean(geminiKey(cfg) && gemini.isSupportedVoice(cfg.tts?.voice));
   if (provider === "cartesia") return Boolean(cfg.tts?.cartesiaKey && cfg.tts?.voice);
+  if (provider === "kaipor") return Boolean(cfg.tts?.kaiporKey && kaipor.voices.some((voice) => voice.id === cfg.tts?.voice));
   if (provider === "openai") return Boolean(cfg.openai?.key && cfg.tts?.voice);
   if (provider === "deepseek") return Boolean(cfg.deepseek?.key && deepseek.isDeepSeekVoice(cfg.tts?.voice));
   if (provider === "xai") return Boolean(cfg.xai?.key && cfg.tts?.voice);
@@ -93,6 +96,7 @@ export function voiceReady(cfg: AppConfig, voiceId?: string): boolean {
   const provider = voiceProvider(cfg);
   if (provider === "gemini") return Boolean(geminiKey(cfg) && gemini.isSupportedVoice(voiceId || cfg.tts?.voice));
   if (provider === "cartesia") return Boolean(cfg.tts?.cartesiaKey && (voiceId || cfg.tts?.voice));
+  if (provider === "kaipor") return Boolean(cfg.tts?.kaiporKey && kaipor.voices.some((voice) => voice.id === (voiceId || cfg.tts?.voice)));
   if (provider === "openai") return Boolean(cfg.openai?.key && (voiceId || cfg.tts?.voice));
   if (provider === "deepseek") return Boolean(cfg.deepseek?.key && deepseek.isDeepSeekVoice(deepseekVoice(cfg, voiceId)));
   if (provider === "xai") return Boolean(cfg.xai?.key && (voiceId || cfg.tts?.voice));
@@ -144,7 +148,8 @@ export function describeVoice(cfg: AppConfig) {
  * @param key The API key to test.
  * @returns Result indicating whether the key is valid.
  */
-export function verifyKey(provider: "elevenlabs" | "fish" | "gemini" | "cartesia", key: string) {
+export function verifyKey(provider: "elevenlabs" | "fish" | "gemini" | "cartesia" | "kaipor", key: string) {
+  if (provider === "kaipor") return kaipor.verifyKey(key);
   if (provider === "cartesia") return cartesia.verifyKey(key);
   if (provider === "fish") return fish.verifyKey(key);
   if (provider === "gemini") return gemini.verifyKey(key);
@@ -164,6 +169,7 @@ export async function listVoices(
   search?: fish.VoiceSearch,
 ): Promise<elevenlabs.Voice[]> {
   const provider = voiceProvider(cfg);
+  if (provider === "kaipor") return cfg.tts?.kaiporKey ? kaipor.voices : [];
   if (provider === "cartesia") return cfg.tts?.cartesiaKey ? cartesia.listVoices(cfg.tts.cartesiaKey, search) : [];
   if (provider === "gemini") return geminiKey(cfg) ? gemini.listVoices() : [];
   if (provider === "openai") return cfg.openai?.key ? openai.listVoices() : [];
@@ -208,6 +214,13 @@ export async function addSharedVoice(cfg: AppConfig, publicOwnerId: string, voic
  */
 export function speak(cfg: AppConfig, text: string, voiceId?: string, run?: systemVoices.Runner, signal?: AbortSignal) {
   const provider = voiceProvider(cfg);
+  if (provider === "kaipor") {
+    const key = cfg.tts?.kaiporKey;
+    if (!key) throw new NoVoiceConfigured("key", "Add a Kaipor relay key in Voice settings to turn on speech.");
+    const voice = voiceId || cfg.tts?.voice;
+    if (!voice) throw new NoVoiceConfigured("voice");
+    return kaipor.synthesize(text, voice, key, signal);
+  }
   if (provider === "cartesia") {
     const key = cfg.tts?.cartesiaKey;
     if (!key) throw new NoVoiceConfigured("key", "Add a Cartesia API key in Voice settings.");
