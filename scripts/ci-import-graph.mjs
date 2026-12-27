@@ -42,7 +42,15 @@ export function importGraph(root, { types = false, specifiers } = {}) {
   const toRelative = (file) => relative(root, file).split("\\").join("/");
   const known = new Map();
   const isFile = (path) => {
-    if (!known.has(path)) known.set(path, statSync(path, { throwIfNoEntry: false })?.isFile() === true);
+    if (!known.has(path)) {
+      let file = false;
+      try {
+        file = statSync(path, { throwIfNoEntry: false })?.isFile() === true;
+      } catch (error) {
+        if (error?.code !== "ENAMETOOLONG") throw error;
+      }
+      known.set(path, file);
+    }
     return known.get(path);
   };
 

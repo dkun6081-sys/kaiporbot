@@ -48,6 +48,7 @@ For the headless platform, run `pnpm demo:platform` from the repository root. It
 Use only mapped, tested commands:
 
 - [The headless command line](headless-cli.md)
+- [China social connector readiness](china-social-connectors-readiness.md)
 - [Chat turns](chat-turns.md)
 - [Queued webhooks and Python workers](automation-queues.md)
 - [Browser WebSocket delivery and the SSE fallback](websocket-browser.md)
