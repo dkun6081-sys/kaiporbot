@@ -385,7 +385,9 @@ export function serializeThreadRefs(text: string, threads: ThreadRefCandidate[],
 
 /** The chats a text's markdown links name, outside code. */
 export function threadLinksIn(text: string): ThreadRefAddress[] {
-  return text.includes(THREAD_URL_PREFIX) ? splitThreadLinkMarkdown(text).flatMap((span) => span.link?.address ?? []) : [];
+  return text.includes(THREAD_URL_PREFIX) || text.includes(LEGACY_THREAD_URL_PREFIX)
+    ? splitThreadLinkMarkdown(text).flatMap((span) => span.link?.address ?? [])
+    : [];
 }
 
 export interface ThreadRefDisplaySpan {

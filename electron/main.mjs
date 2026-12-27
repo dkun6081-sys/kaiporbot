@@ -2723,7 +2723,7 @@ app.whenReady().then(async () => { launchRecord.mark("ready"); quietCloudFetch.i
   installServerSessions({ app, defaultSession: session.defaultSession, serverPort: () => SERVER_PORT,
     ownerToken: () => (app.isPackaged && serverReady ? desktopMutationToken : null) });
   if (app.isPackaged && !process.env.OMB_DATA_DIR) app.setAsDefaultProtocolClient("kaiporbot");
-  if (process.platform === "darwin") app.dock.setIcon(APP_ICON);
+  if (process.platform === "darwin" && !app.isPackaged) app.dock.setIcon(APP_ICON);
   secureCredentials = await bootHeadStart.take("credentials"); launchRecord.mark("keysRead");
   // An orphaned third-party key with no clear handler left: drop it rather than keep it at rest.
   if (secureCredentials && Object.hasOwn(secureCredentials, "assemblyAiApiKey") && !credentialStoreUnavailable) {

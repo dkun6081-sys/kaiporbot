@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 
@@ -39,5 +39,7 @@ test("other platforms never touch the dock", () => {
 test("the macOS bundle declares its icon, so packaged builds do not need the runtime override", () => {
   const mac = builderSource.slice(builderSource.indexOf("\nmac:\n"));
   assert.ok(mac, "electron-builder.yml has a mac section");
-  assert.match(mac, /\n\s+icon: build\/icon\.icns\b/, "mac.icon points at the bundled .icns");
+  const icon = "branding/KaiporBot-Icons-Dual-Theme/light/macos/KaiporBot-Desktop.icns";
+  assert.match(mac, new RegExp(`\\n\\s+icon: ${icon.replaceAll("/", "\\/")}\\b`), "mac.icon points at the approved Kaipor .icns");
+  assert.ok(existsSync(new URL(`../${icon}`, import.meta.url)), "the configured Kaipor .icns exists");
 });

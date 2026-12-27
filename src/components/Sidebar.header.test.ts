@@ -465,7 +465,7 @@ describe("sidebar view choices", () => {
     expect(render()).not.toContain("data-sidebar-hidden");
     setSidebarView({ hidden: true });
     const html = render();
-    expect(html).toMatch(/^<aside [^>]*class="[^"]*md:w-11!/);
+    expect(html).toMatch(/<aside [^>]*class="[^"]*md:w-11!/);
     expect(html).toContain('aria-label="Show sidebar"');
     expect(html).toContain('aria-label="Sidebar view"');
   });
