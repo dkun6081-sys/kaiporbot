@@ -91,11 +91,21 @@ async function relay(target: string) {
     if (!requestPath.startsWith("/") || requestPath.startsWith("//") || requestPath.includes("\\")) return void res.destroy();
     const destination = new URL(requestPath, upstream);
     if (destination.origin !== upstream.origin) return void res.destroy();
-    const answer = await fetch(destination, {
-      method: req.method, headers: headers as Record<string, string>, body: chunks.length ? Buffer.concat(chunks) : undefined,
-    }).catch(() => undefined);
+    const answer = await new Promise<{ status: number; text: string } | undefined>((resolve) => {
+      const forward = request({
+        hostname: "127.0.0.1", port: Number(upstream.port), path: `${destination.pathname}${destination.search}`,
+        method: req.method, headers: headers as Record<string, string>,
+      }, (response) => {
+        const received: Buffer[] = [];
+        response.on("data", (chunk: Buffer) => received.push(chunk));
+        response.on("end", () => resolve({ status: response.statusCode ?? 502, text: Buffer.concat(received).toString("utf8") }));
+        response.on("error", () => resolve(undefined));
+      });
+      forward.on("error", () => resolve(undefined));
+      forward.end(chunks.length ? Buffer.concat(chunks) : undefined);
+    });
     if (!answer) return void res.destroy();
-    const text = await answer.text();
+    const text = answer.text;
     if (req.method === "POST" && req.url!.endsWith("/sessions")) state.grants.push(JSON.parse(text));
     if (state.loseNextAnswerTo && req.method === "POST" && req.url!.endsWith(state.loseNextAnswerTo)) {
       state.loseNextAnswerTo = "";
