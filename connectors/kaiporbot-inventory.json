@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "candidateVersion": "0.1.221",
+  "connectors": [
+    {
+      "id": "feishu",
+      "name": "飞书",
+      "kind": "oauth_mcp",
+      "status": "included_candidate",
+      "source": "src/lib/hosted-mcp-apps.ts",
+      "marker": "id: \"feishu\""
+    },
+    {
+      "id": "douyin",
+      "name": "抖音",
+      "kind": "official_workspace_link",
+      "status": "included_candidate",
+      "source": "src/components/ChinaSocialCard.tsx",
+      "marker": "douyin: {"
+    },
+    {
+      "id": "channels",
+      "name": "微信视频号",
+      "kind": "official_workspace_link",
+      "status": "included_candidate",
+      "source": "src/components/ChinaSocialCard.tsx",
+      "marker": "channels: {"
+    },
+    {
+      "id": "xiaohongshu",
+      "name": "小红书",
+      "kind": "official_workspace_link",
+      "status": "included_candidate",
+      "source": "src/components/ChinaSocialCard.tsx",
+      "marker": "xiaohongshu: {"
+    },
+    {
+      "id": "gitee",
+      "name": "Gitee",
+      "kind": "personal_token_mcp",
+      "status": "included_candidate",
+      "source": "src/lib/hosted-mcp-apps.ts",
+      "marker": "id: \"gitee\""
+    },
+    {
+      "id": "kingdee-xingchen",
+      "name": "金蝶 AI 星辰",
+      "kind": "tenant_mcp",
+      "status": "included_candidate",
+      "source": "src/lib/finance-mcp-apps.ts",
+      "marker": "id: \"kingdee-xingchen\""
+    },
+    {
+      "id": "yonyou",
+      "name": "用友（按产品版本配置）",
+      "kind": "tenant_mcp",
+      "status": "included_candidate",
+      "source": "src/lib/finance-mcp-apps.ts",
+      "marker": "id: \"yonyou\""
+    }
+  ]
+}

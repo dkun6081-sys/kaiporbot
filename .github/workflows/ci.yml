@@ -105,6 +105,8 @@ jobs:
         run: pnpm exec vitest run scripts/ci-scope.test.ts scripts/ci-workflow.test.ts scripts/testing/verification-docs.test.ts scripts/testing/no-shell-spawn.test.ts
       - name: Validate locale catalogs
         run: pnpm i18n:check
+      - name: Validate KaiporBot application connector inventory
+        run: pnpm check:connectors
       - name: Validate the model manifest
         # Installs download this file from main within hours of a change, so a bad edit must not land.
         env:
