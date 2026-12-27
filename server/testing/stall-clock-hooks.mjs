@@ -9,7 +9,8 @@ if (!dataDir || dataDir !== process.env.HOME || process.env.OMB_TEST_STALL_CLOCK
   throw new Error('The stall clock requires an explicitly isolated fixture');
 }
 const marker = join(dataDir, 'stall-turns');
-const releaseMs = Number(process.env.OMB_TEST_STALL_RELEASE_MS) || 6_000;
+const requestedReleaseMs = Number(process.env.OMB_TEST_STALL_RELEASE_MS);
+const releaseMs = Number.isSafeInteger(requestedReleaseMs) && requestedReleaseMs > 0 && requestedReleaseMs <= 60_000 ? requestedReleaseMs : 6_000;
 const server = new URL('../index.ts', import.meta.url).href;
 registerHooks({
   load(url, context, nextLoad) {
@@ -21,6 +22,6 @@ registerHooks({
     if (source.split(anchor).length !== 2 || source.split(release).length !== 3) throw new Error('Stall watchdog clock seam changed');
     return { ...result, source: `import { existsSync as stallMarkerExists } from 'node:fs';\n` + source.replace(anchor,
       `checkMs: 50, now: () => Date.now() + (stallMarkerExists(${JSON.stringify(marker)}) ? TURN_STALL_MS : 0),`)
-      .replaceAll(release, `setTimeout(releaseOwnership, ${releaseMs})`) };
+      .replaceAll(release, `setTimeout(releaseOwnership, ${JSON.stringify(releaseMs)})`) };
   },
 });

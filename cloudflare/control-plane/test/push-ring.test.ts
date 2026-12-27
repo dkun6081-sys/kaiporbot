@@ -28,8 +28,8 @@ function fakeProviders() {
     if (host === "oauth2.googleapis.com") return Response.json({ access_token: "ya29.test", expires_in: 3599 });
     return new Response(host === "fcm.googleapis.com" ? "{}" : null, { status: 200 });
   }) as typeof fetch;
-  const apns = () => calls.filter((call) => call.url.includes("push.apple.com"));
-  const fcm = () => calls.filter((call) => call.url.includes("fcm.googleapis.com"));
+  const apns = () => calls.filter((call) => new URL(call.url).hostname === "api.push.apple.com");
+  const fcm = () => calls.filter((call) => new URL(call.url).hostname === "fcm.googleapis.com");
   return { calls, fetch: fetchImpl, apns, fcm };
 }
 

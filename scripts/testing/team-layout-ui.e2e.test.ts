@@ -12,7 +12,6 @@ import { WELCOME_VERSION } from "../../electron/onboarding-record.mjs";
 import { hostTimeout } from "../../server/testing/host-timeout.ts";
 import { SPOTLIGHTS } from "../../src/lib/first-conversation.ts";
 import { TOUR_STEPS } from "../../src/lib/guided-tour.ts";
-import { NOTICES } from "../../src/lib/notices.ts";
 import { launchCloudSendFixture, type CloudSendFixture, type CloudTeamFixture } from "./cloud-send-fixture.ts";
 import { agentBrowser, ensureUiBrowser, sessionEnv } from "./control-omb-ui.ts";
 import { mountPreview, REPO_ROOT } from "./preview-fixture.ts";
@@ -48,7 +47,7 @@ async function openAs(who: Who) {
   await browser("set", "viewport", "1280", "800");
   const evaluate = async <T>(js: string) => (await browser("eval", js)).result as T;
   await browser("open", new URL("/package.json", preview.previewUrl).href);
-  await evaluate(`(() => { for (const notice of ${JSON.stringify(NOTICES)}) localStorage.setItem(notice, "1"); return true; })()`);
+  await evaluate('(() => { for (const notice of ["teams-2026-11b", "grok-move-2026-11", "phone-app-update", "cloud-offer-2026-12", "whats-new-2026-12", "team-news-2026-12", "simple-mode-prompt", "updates-consent", "two-places", "product-hunt-launch-2026-10", "cloud-trial-intro-v1", "cloud-trial-notice", "cloud-notice", "together-default", "adplug-offer-2026-12", "hindsight-offer-2026-12", "modelgo-offer-2026-12", "announcement", "github-star-dismissed"]) localStorage.setItem(notice, "1"); return true; })()');
   await browser("open", preview.previewUrl);
   await evaluate(`(() => { window.__pageErrors = []; window.addEventListener("error", (event) => window.__pageErrors.push(String(event.error?.stack ?? event.message).slice(0, 1500))); return true; })()`);
   const until = (js: string, timeout = 60_000) => expect.poll(() => evaluate<boolean>(`Boolean(${js})`), { timeout, interval: 400 }).toBe(true).catch(async (cause: unknown) => {
@@ -78,7 +77,9 @@ async function openAs(who: Who) {
       await press("[data-sidebar-top-buttons] button:not([data-sidebar-search])");
       await press('[data-menu-key="bot"]');
       await type("[data-create-bot] input", name);
-      await evaluate(`[...document.querySelectorAll('[data-create-bot] label')].find((one) => one.innerText.trim().startsWith(${JSON.stringify(card)})).setAttribute("data-journey", ""); true`);
+      await evaluate(card === "Teammate"
+        ? "[...document.querySelectorAll('[data-create-bot] label')].find((one) => one.innerText.trim().startsWith(\"Teammate\")).setAttribute(\"data-journey\", \"\"); true"
+        : "[...document.querySelectorAll('[data-create-bot] label')].find((one) => one.innerText.trim().startsWith(\"Personal assistant\")).setAttribute(\"data-journey\", \"\"); true");
       await press("[data-journey]");
       await app.shot(`create-${name}`);
       await press('[data-create-bot] button[type="submit"]');

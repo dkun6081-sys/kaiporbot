@@ -78,12 +78,20 @@ async function listen(server: Server): Promise<string> {
 }
 
 async function relay(target: string) {
+  const upstream = new URL(target);
+  if (upstream.protocol !== "http:" || upstream.hostname !== "127.0.0.1" || !upstream.port || upstream.username || upstream.password || upstream.pathname !== "/" || upstream.search || upstream.hash) {
+    throw new Error("The example test relay only permits a loopback HTTP upstream");
+  }
   const state = { loseNextAnswerTo: "", grants: [] as Array<{ id: string; token: string; subject: string }> };
   const server = createServer(async (req, res) => {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(chunk);
     const { host: _host, connection: _connection, "content-length": _length, ...headers } = req.headers;
-    const answer = await fetch(target + req.url, {
+    const requestPath = req.url ?? "/";
+    if (!requestPath.startsWith("/") || requestPath.startsWith("//") || requestPath.includes("\\")) return void res.destroy();
+    const destination = new URL(requestPath, upstream);
+    if (destination.origin !== upstream.origin) return void res.destroy();
+    const answer = await fetch(destination, {
       method: req.method, headers: headers as Record<string, string>, body: chunks.length ? Buffer.concat(chunks) : undefined,
     }).catch(() => undefined);
     if (!answer) return void res.destroy();
@@ -97,6 +105,10 @@ async function relay(target: string) {
   });
   return { state, url: await listen(server) };
 }
+
+it("refuses a non-loopback relay target before opening a server", async () => {
+  await expect(relay("https://example.com")).rejects.toThrow("loopback HTTP upstream");
+});
 
 it("answers each user from their own session, survives expiry, a reload, a lost answer, a failure and a limit, and shows no key", async () => {
   const dir = installExample();

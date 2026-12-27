@@ -14,7 +14,6 @@ import { WELCOME_VERSION } from "../../electron/onboarding-record.mjs";
 import { hostTimeout } from "../../server/testing/host-timeout.ts";
 import { SPOTLIGHTS } from "../../src/lib/first-conversation.ts";
 import { TOUR_STEPS } from "../../src/lib/guided-tour.ts";
-import { NOTICES } from "../../src/lib/notices.ts";
 import { launchCloudSendFixture, type CloudSendFixture, type CloudTeamFixture } from "./cloud-send-fixture.ts";
 import { agentBrowser, ensureUiBrowser, sessionEnv } from "./control-omb-ui.ts";
 import { mountPreview, REPO_ROOT } from "./preview-fixture.ts";
@@ -55,7 +54,8 @@ async function openAs(who: Who, size: readonly [string, string], query = "", adv
   await browser("set", "viewport", ...size);
   const evaluate = async <T>(js: string) => (await browser("eval", js)).result as T;
   await browser("open", new URL("/package.json", preview.previewUrl).href);
-  await evaluate(`(() => { for (const notice of ${JSON.stringify(NOTICES)}) localStorage.setItem(notice, "1"); localStorage.setItem("omb-advanced-mode", "${advanced ? 1 : 0}"); return true; })()`);
+  await evaluate('(() => { for (const notice of ["teams-2026-11b", "grok-move-2026-11", "phone-app-update", "cloud-offer-2026-12", "whats-new-2026-12", "team-news-2026-12", "simple-mode-prompt", "updates-consent", "two-places", "product-hunt-launch-2026-10", "cloud-trial-intro-v1", "cloud-trial-notice", "cloud-notice", "together-default", "adplug-offer-2026-12", "hindsight-offer-2026-12", "modelgo-offer-2026-12", "announcement", "github-star-dismissed"]) localStorage.setItem(notice, "1"); return true; })()');
+  await evaluate(advanced ? 'localStorage.setItem("omb-advanced-mode", "1"); true' : 'localStorage.setItem("omb-advanced-mode", "0"); true');
   await browser("open", `${preview.previewUrl}${query}`);
   await evaluate(`(() => { window.__pageErrors = []; window.addEventListener("error", (event) => window.__pageErrors.push(String(event.error?.stack ?? event.message).slice(0, 1500))); return true; })()`);
   const until = (js: string, timeout = 60_000) => expect.poll(() => evaluate<boolean>(`Boolean(${js})`), { timeout, interval: 400 }).toBe(true).catch(async (cause: unknown) => {
