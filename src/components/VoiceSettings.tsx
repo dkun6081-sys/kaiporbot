@@ -104,6 +104,15 @@ export function VoiceSettings({
           placeholder: t("voice.elevenlabs.keyPlaceholder"),
           keyUrl: "https://elevenlabs.io/app/settings/api-keys",
         }
+      : provider === "kaipor"
+        ? {
+            id: "kaipor" as const,
+            name: "Kaipor TTS",
+            credential: "kaiporTtsKey" as const,
+            configField: "kaiporKey" as const,
+            placeholder: "…",
+            keyUrl: "https://open.kaipor.com/docs",
+          }
       : null;
   const key = cloudProvider ? voiceKeyDraftValue(keyDraft, cloudProvider.id) : "";
   const hostProviderLabel = provider === "cartesia" || provider === "gemini" ? t("voice.hostLabel", { provider: provider === "cartesia" ? "Cartesia" : "Gemini" }) : provider === "fish"
@@ -114,7 +123,8 @@ export function VoiceSettings({
         ? t("voice.hostLabel", { provider: t("voice.chatterboxLabel") })
         : provider === "openai" ? t("voice.hostLabel", { provider: "OpenAI" })
           : provider === "deepseek" ? t("voice.hostLabel", { provider: "DeepSeek" })
-          : provider === "xai" ? t("voice.grok.host") : t("voice.host");
+          : provider === "xai" ? t("voice.grok.host")
+            : provider === "kaipor" ? t("voice.hostLabel", { provider: "Kaipor TTS" }) : t("voice.host");
   const windowsVoices = capabilities.host.platform === "win32";
   const systemVoicesAvailable = capabilities.host.platform === "darwin" || windowsVoices;
   const builtInLabel = t(windowsVoices ? "voice.windowsBuiltIn" : "voice.macBuiltIn");
@@ -364,6 +374,7 @@ export function VoiceSettings({
               { value: "chatterbox", label: t("voice.chatterboxLocal"), available: true, span: "col-span-1" },
               { value: "deepseek", label: "DeepSeek", available: true, span: "col-span-1" },
               { value: "cartesia", label: "Cartesia", available: true, span: "col-span-1" },
+              { value: "kaipor", label: "Kaipor TTS", available: true, span: "col-span-1" },
             ] as const).map((option) => (
               <button
                 key={option.value}

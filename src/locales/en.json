@@ -15835,5 +15835,6 @@
   "finance.kingdee.hint": "Kingdee's developer center offers product APIs; an official MCP endpoint for AI Xingchen has not been verified. Ask Kingdee or an authorized provider for an MCP configuration for your company and account set, then paste it here. Kaipor Bot accepts MCP, not a regular OpenAPI URL.",
   "finance.yonyou.hint": "First identify your Yonyou product (for example YonBIP, YonSuite, or U8/U9), then request API access for the company and account set. Kaipor Bot needs an MCP URL or JSON from Yonyou or a provider you authorized; a regular OpenAPI URL cannot be used as an MCP connection.",
   "finance.botGrantAfterConnect": "After the service passes its tool check, return here and explicitly grant each Bot below.",
-  "finance.pastePlaceholder": "Paste the official MCP URL or generated mcpServers JSON"
+  "finance.pastePlaceholder": "Paste the official MCP URL or generated mcpServers JSON",
+  "keys.label.kaiporTts": "Kaipor relay speech key"
 }

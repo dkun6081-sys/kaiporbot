@@ -50,7 +50,7 @@ export interface KeyTarget {
 
 export type KeyId =
   | "openai" | "anthropic" | "xai" | "openrouter" | "mistral" | "minimax" | "cerebras" | "groq" | "greenference" | "modelgo" | "meta" | "deepseek" | "opencodeGo" | "opencodeProviders"
-  | "ollama" | "lmStudio" | "openaiCompat" | "liveCalls" | "liveKey" | "elevenlabs" | "fishAudio" | "geminiTts" | "cartesiaTts" | "chatterbox" | "box" | "vps" | "onePassword" | "composio" | "treg" | "postiz" | "hindsight"
+  | "ollama" | "lmStudio" | "openaiCompat" | "liveCalls" | "liveKey" | "elevenlabs" | "fishAudio" | "geminiTts" | "cartesiaTts" | "kaiporTts" | "chatterbox" | "box" | "vps" | "onePassword" | "composio" | "treg" | "postiz" | "hindsight"
   | "jev" | "openrouterHelper" | "workersAi" | "customDecider" | "imageOpenai" | "imageGemini" | "imageCustom";
 
 export type KeyMark = { driverKind: string; preset?: ProviderIconPreset } | { icon: LucideIcon | typeof BoatMark };
@@ -168,6 +168,10 @@ export const KEY_CATALOG: readonly KeyEntry[] = [
     target: { patch: (value) => ({ tts: { cartesiaKey: value } }), slot: "cartesiaTtsKey", verifiedOnSave: true,
       saved: (config) => flag(config.savedKeys?.cartesiaTtsKey), placeholder: "…", placeholderKey: "voice.cartesia.keyPlaceholder",
       href: "https://play.cartesia.ai/keys", analytics: "cartesia_tts" } },
+  { id: "kaiporTts", section: "voice", labelKey: "keys.label.kaiporTts", purposeKey: "voice.agentChoice", name: "Kaipor TTS", env: ["OMB_KAIPOR_TTS_API_KEY"],
+    words: ["kaipor", "kaipor tts", "doubao", "volcano", "speech", "voice", "tts"], mark: { icon: AudioLines }, kind: "key",
+    target: { patch: (value) => ({ tts: { kaiporKey: value } }), slot: "kaiporTtsKey", verifiedOnSave: true,
+      saved: (config) => flag(config.savedKeys?.kaiporTtsKey), placeholder: "…", href: "https://open.kaipor.com/docs", analytics: "kaipor_tts" } },
   { id: "chatterbox", section: "voice", labelKey: "voice.chatterboxServer", purposeKey: "voice.chatterboxHelp", name: "Chatterbox", env: [],
     words: ["chatterbox", "voice", "tts", "speech", "base url", "server", "address", "local"], mark: { icon: AudioLines }, kind: "panel",
     status: (config) => ({ configured: Boolean(config.tts?.baseUrl?.trim()) }) },
