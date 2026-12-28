@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 const manifestPath = new URL("../connectors/kaiporbot-inventory.json", import.meta.url);
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-if (manifest.schemaVersion !== 1 || manifest.candidateVersion !== "0.1.221" || !Array.isArray(manifest.connectors) || !Array.isArray(manifest.registries)) {
+if (manifest.schemaVersion !== 1 || manifest.candidateVersion !== "0.1.223" || !Array.isArray(manifest.connectors) || !Array.isArray(manifest.registries)) {
   throw new Error("KaiporBot connector inventory schema or candidate version is invalid.");
 }
 const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -77,4 +77,4 @@ for (const [id, [path, marker]] of expectedRegistries) {
   const entry = registries.get(id);
   if (entry.source !== path || entry.marker !== marker) throw new Error(`Registry ${id} has a mismatched source marker.`);
 }
-console.log(`KaiporBot 0.1.218 inventory OK: ${baselineIds.length} release IDs retained, ${candidateAdditions.length} supplemental local IDs preserved, ${byId.size} concrete app IDs, and ${registries.size} runtime registries in 0.1.221.`);
+console.log(`KaiporBot 0.1.223 inventory OK (0.1.218 baseline): ${baselineIds.length} release IDs retained, ${candidateAdditions.length} supplemental local IDs preserved, ${byId.size} concrete app IDs, and ${registries.size} runtime registries in 0.1.223.`);
