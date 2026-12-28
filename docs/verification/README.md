@@ -48,6 +48,7 @@ For the headless platform, run `pnpm demo:platform` from the repository root. It
 Use only mapped, tested commands:
 
 - [The headless command line](headless-cli.md)
+- [China social connector readiness](china-social-connectors-readiness.md)
 - [Chat turns](chat-turns.md)
 - [Queued webhooks and Python workers](automation-queues.md)
 - [Browser WebSocket delivery and the SSE fallback](websocket-browser.md)
@@ -119,6 +120,7 @@ Use only mapped, tested commands:
 - [Shared-workspace trust: loopback, card answerers, decision log](shared-workspace-trust.md)
 - [Shared-workspace governance: bot visibility and admin activity](shared-workspace-governance.md)
 - [Who can see, chat with and change each team bot](team-bot-access.md)
+- [The team layout](team-layout.md)
 - [The Team Board with a real model](team-board.md)
 - [Usage ledger](usage-ledger.md)
 - [Bounded built-in tool results](tool-results.md)
@@ -159,6 +161,10 @@ lent to that server by itself, and none of it for a server shared with others.
 The [MCP sign-in fixture](mcp-sign-in.md) checks remote sign-in, callback URL
 paste-back, MCP tools and logout cancellation through the real settings panel
 and a synthetic OAuth provider in a disposable workspace.
+
+The [app-market connector onboarding checklist](app-market-connectors.md) defines the
+connection, bot access, brand asset and isolated regression evidence required
+for every new app, across connected-app, hosted MCP and first-party adapters.
 
 The [Whop fixture](whop.md) checks its one-click setup, cancellation, denied
 consent, discovery failures, reconnect and disconnect using that same registry

@@ -1,3 +1,4 @@
+import { financeAccess } from "../../shared/finance-mcp.ts";
 // Which config.json MCP servers each bot's turns start: every bot's and the bot's own, minus any that does not start.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -195,6 +196,15 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
     probeAs: (server: { bot?: string }) => (server.bot ? asBot(server.bot) : {}),
     mounted,
     grantSpecs,
+    /** One server as this bot may use it now, its Vault key read; undefined when it is off or gone, its key is, or the bot's
+     * tool selection leaves it out. */
+    current: async (bot: Bot, name: string): Promise<McpServerSpec | undefined> => {
+      const servers = configured(bot), server = Object.hasOwn(servers, name) && canUseMcpServer(bot.toolScope, name) ? servers[name] : undefined;
+      if (!server || !deps.keys) return server;
+      await deps.keys.warm(name, server);
+      const resolved = deps.keys.resolve(name, server, bot.id);
+      return resolved.ok ? resolved.server : undefined;
+    },
     /** The servers set for this bot, started or not: who a change to one reaches. */
     given: (bot: Bot): string[] => Object.keys(configured(bot)),
     /** Before a turn: any Vault key its servers read from a linked password manager, and the first start checks. */
@@ -202,7 +212,7 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
       if (deps.keys) {
         for (const [name, raw] of Object.entries(deps.cfg().mcpServers ?? {})) {
           const parsed = bot.mcpServers && !bot.mcpServers.includes(name) ? null : parseStoredMcpServer(name, raw);
-          if (parsed?.ok && parsed.server.enabled) await deps.keys.warm(name, parsed.server);
+          if (parsed?.ok && parsed.server.enabled && financeAccess(name, parsed.server, bot.mcpServers)) await deps.keys.warm(name, parsed.server);
         }
       }
       await health.prepare(bot.id, started(bot));

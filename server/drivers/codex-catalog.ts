@@ -18,6 +18,7 @@ export const STATIC_CODEX_MODELS: ModelCatalog = {
   default: "gpt-5.6-sol",
   options: [
     // Only used when live discovery fails; these rows do not establish account access.
+    { id: "gpt-6.3-astra", label: "GPT-6.3 Astra (availability unverified)" },
     { id: "gpt-6.2-astra", label: "GPT-6.2 Astra (availability unverified)" },
     { id: "gpt-6.2-sol", label: "GPT-6.2 Sol (availability unverified)" },
     { id: "gpt-6-astra", label: "GPT-6 Astra (availability unverified)" },

@@ -291,9 +291,9 @@ describe("harness HTTP API", () => {
     expect(reserved.status).toBe(400);
 
     const removed = await api("DELETE", "/api/mcp/servers/fixture");
-    expect(removed).toEqual({ status: 200, body: { servers: [] } });
+    expect(removed).toEqual({ status: 200, body: { servers: [], giteeTokenStorage: false } });
     const after = await api("GET", "/api/mcp/servers");
-    expect(after).toEqual({ status: 200, body: { servers: [] } });
+    expect(after).toEqual({ status: 200, body: { servers: [], giteeTokenStorage: false } });
   });
 
   it("lets a bot below Full access file a command server or a URL on the person's network only as a disabled row", async () => {

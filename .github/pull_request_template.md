@@ -17,6 +17,8 @@ big changes should have an issue agreeing on the approach before code.
 
 ## Checklist
 
+- [ ] For app integrations: [catalog, Logo, connection, explicit bot access, first call and revocation](../docs/verification/app-market-connectors.md); record simulated and live results separately
+
 - [ ] `pnpm typecheck` and `pnpm test` pass locally
 - [ ] Server behavior changes come with tests (see CONTRIBUTING.md → Tests)
 - [ ] No `dist-server/` edits (it's build output)

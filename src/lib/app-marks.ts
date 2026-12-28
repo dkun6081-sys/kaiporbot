@@ -6,7 +6,7 @@ import { APP_LOGOS, type AppLogo } from "./app-logos";
  * never wears another's mark. Kept here, not read from the sign-in sites table, which brings the public-suffix list into
  * the launch bundle. */
 const SITES: Readonly<Record<string, string>> = {
-  "gmail.com": "gmail", "mail.google.com": "gmail", "calendar.google.com": "googlecalendar", "sheets.google.com": "googlesheets",
+  "gitee.com": "gitee", "gmail.com": "gmail", "mail.google.com": "gmail", "calendar.google.com": "googlecalendar", "sheets.google.com": "googlesheets",
   "docs.google.com": "googledocs", "drive.google.com": "googledrive", "slides.google.com": "googleslides", "meet.google.com": "googlemeet",
   "maps.google.com": "googlemaps", "youtube.com": "youtube", "github.com": "github", "gitlab.com": "gitlab", "bitbucket.org": "bitbucket",
   "notion.so": "notion", "notion.com": "notion", "linear.app": "linear", "sentry.io": "sentry", "posthog.com": "posthog", "discord.com": "discord",
@@ -67,8 +67,8 @@ function luminance(hex: string): number {
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 }
 
-/** A near-black mark (GitHub, X, Notion) is drawn in the text colour, so it shows on a dark theme too. */
-export const inkMark = (logo: AppLogo): boolean => luminance(logo.hex) < 0.12;
+/** A mark too dark for a dark theme (GitHub, Notion, Sentry) is drawn in the text colour. */
+export const inkMark = (logo: AppLogo): boolean => luminance(logo.hex) < 0.2;
 /** A light tile carries dark text. */
 export const lightTile = (hex: string): boolean => luminance(hex) > 0.6;
 

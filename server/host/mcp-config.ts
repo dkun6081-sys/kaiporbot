@@ -1,3 +1,5 @@
+import { financeMcpAppId } from "../../shared/finance-mcp.ts";
+import { isGitee, giteeHeaders } from "../../shared/gitee.ts";
 import { userError, type UserError } from "../user-errors.ts";
 import { withMcpSignIn, type McpOAuthManager } from "../mcp-oauth.ts";
 import { brokeredServer, type BrokerPath } from "../bot-box/broker-probe.ts";
@@ -139,6 +141,46 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
     return refusal ? { status: 403, error: refusal, code: "managed_policy" } : null;
   };
 
+  const finance = (name: string, server: StoredMcpServer) => !!financeMcpAppId(name, isRemoteMcpServer(server) ? server.url : "");
+  const checked = new Map<string, unknown>();
+  const financeRefusal = (name: string, server: StoredMcpServer): McpConfigRefusal | null => {
+    if (!finance(name, server)) return null;
+    if (!isRemoteMcpServer(server) || server.runsOn || server.enabled) return { status: 400, error: "Save one disabled remote finance connection, then test it." };
+    const url = new URL(server.url);
+    if (url.username || url.password || url.search || url.hash || (url.protocol !== "https:" && !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) || server.oauth?.clientSecret
+      || Object.entries(server.headers).some(([key, value]) => value && key.toLowerCase() !== "authorization" && !/^vault:(?:[a-f0-9-]{36}|linked-[a-f0-9]{32})$/.test(value))) {
+      return { status: 400, error: "Use a clean HTTPS finance address, OAuth without a client secret, a protected Bearer token or a Vault reference." };
+    }
+    return null;
+  };
+  const protectedAuth = (name: string, server: StoredMcpServer) => isRemoteMcpServer(server) && (isGitee(server) || finance(name, server))
+    ? Object.entries(server.headers).filter(([key, value]) => key.toLowerCase() === "authorization" && !!value) : [];
+  const isVaultBearer = (auth: [string, string][]) => auth.length === 1 && /^Bearer vault:(?:[a-f0-9-]{36}|linked-[a-f0-9]{32})$/.test(auth[0]![1]);
+  const locked = (): McpConfigRefusal => ({ status: 409, ...userError("serverError.mcp.signInsLocked") });
+  // Never pass a pasted Gitee or finance Bearer token to config.json. A vault pointer is already protected separately.
+  const keep = (name: string, server: StoredMcpServer, keys: readonly string[] | undefined,
+    persist: (clean: StoredMcpServer) => void): McpConfigRefusal | null => {
+    const invalid = financeRefusal(name, server);
+    if (invalid) return invalid;
+    checked.delete(name);
+    const auth = protectedAuth(name, server);
+    if (!auth.length || isVaultBearer(auth)) {
+      if (keys) deps.keys?.grant(name, keys);
+      persist(server);
+      return null;
+    }
+    if (!mcpOAuth.encryptedSignIns || !isRemoteMcpServer(server)) return locked();
+    const token = auth.length === 1 && /^Bearer ([^\s]+)$/i.exec(auth[0]![1])?.[1];
+    if (!token || server.enabled || server.oauth || server.runsOn) return { status: 400, error: "Connect this service from Apps first." };
+    const headers = Object.fromEntries(Object.entries(server.headers).filter(([k]) => k.toLowerCase() !== "authorization"));
+    persist({ ...server, headers });
+    try {
+      mcpOAuth.adopt(name, server.url, { url: server.url, state: "signed-in", tokens: { access: token } }, () => true);
+      if (mcpOAuth.authState(name, server.url) !== "signed-in") return locked();
+    } catch { return locked(); }
+    return null;
+  };
+
   return {
     busy: mcpConfigBusy,
     add: (name, server, keys) => write(() => {
@@ -148,9 +190,11 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
       if (limit) return { status: 400, error: limit };
       const refusal = refused(name, server);
       if (refusal) return refusal;
-      if (keys) deps.keys?.grant(name, keys);
-      persistMcpServers({ ...current, [name]: server });
-      deps.teamConnections.serverAdded?.(name, server);
+      const rejection = keep(name, server, keys, clean => {
+        persistMcpServers({ ...current, [name]: clean });
+        deps.teamConnections.serverAdded?.(name, clean);
+      });
+      if (rejection) return rejection;
       appCatalog?.serverChanged(name);
       health?.changed(name);
       deps.connectionsChanged?.("added");
@@ -162,6 +206,7 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
       const { servers } = request;
       const current = cfg.mcpServers ?? {};
       const names = Object.keys(servers);
+      if (Object.entries(servers).some(([name, server]) => financeRefusal(name, server) || protectedAuth(name, server).length)) return { status: 400, error: "Connect this service from Apps first." };
       const taken = names.filter((name) => Object.hasOwn(current, name));
       if (taken.length) {
         return { status: 409, error: `Already added: ${taken.join(", ")}. Remove or rename ${taken.length === 1 ? "it" : "them"} first.` };
@@ -187,8 +232,8 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
       }
       const refusal = refused(name, server);
       if (refusal) return refusal;
-      if (keys) deps.keys?.grant(name, keys);
-      persistMcpServers({ ...found.current, [name]: server });
+      const rejection = keep(name, server, keys, clean => persistMcpServers({ ...found.current, [name]: clean }));
+      if (rejection) return rejection;
       appCatalog?.forgetServer(name);
       appCatalog?.serverChanged(name);
       health?.changed(name);
@@ -198,17 +243,20 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
       // ...and to one sign-in app with its scopes; a new secret for the same app keeps it.
       const app = (entry: StoredMcpServer) => isRemoteMcpServer(entry) && entry.oauth
         ? JSON.stringify([entry.oauth.clientId, entry.oauth.scopes ?? []]) : null;
-      if (before !== after || app(found.existing) !== app(server)
-        || (after && mcpOAuth.authState(name, after) === "needs-sign-in")) mcpOAuth.forget(name);
+      const auth = protectedAuth(name, server);
+      if (isVaultBearer(auth) || (!auth.length && (before !== after || app(found.existing) !== app(server)
+        || (after && mcpOAuth.authState(name, after) === "needs-sign-in")))) mcpOAuth.forget(name);
       return saved(200);
     }),
     setEnabled: (name, enabled) => write(() => {
       const found = stored(name);
       if (!found.existing) return found.result!;
       if (enabled) {
+        if (finance(name, found.existing) && checked.get(name) !== found.current[name]) return { status: 409, error: "Test this finance connection before enabling it." };
         const refusal = mcpPolicyRefusal(name, found.existing);
         if (refusal) return { status: 403, error: refusal, code: "managed_policy" };
       }
+      checked.delete(name);
       persistMcpServers({ ...found.current, [name]: { ...found.existing, enabled } });
       if (enabled) appCatalog?.serverChanged(name);
       health?.changed(name);
@@ -232,6 +280,7 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
       const current = cfg.mcpServers ?? {};
       if (!Object.hasOwn(current, name)) return { status: 404, error: mcpServerNotFound(name) };
       const next = { ...current };
+      checked.delete(name);
       delete next[name];
       persistMcpServers(next);
       deps.keys?.forgetServer(name);
@@ -247,6 +296,7 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
       const parsed = parseStoredMcpServer(name, raw);
       if (!parsed.ok) return { status: 400, error: parsed.error };
       const { runsOn } = parsed.server;
+      checked.delete(name);
       if (runsOn) return deps.testElsewhere ? deps.testElsewhere(name, { ...parsed.server, runsOn }, lender ?? null, signal) : { status: 409, error: runsElsewhere(runsOn) };
       if (mcpProbesInFlight >= MAX_CONCURRENT_MCP_PROBES) {
         return { status: 429, error: "Two MCP connection tests are already running." };
@@ -256,14 +306,15 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
         let target = parsed.server;
         let oauth = mcpOAuth;
         const personal = deps.teamConnections.personMcp().includes(name);
-        if (personal && isRemoteMcpServer(target) && !target.oauth && Object.keys(target.headers).length > 0) {
-          const own = person?.(target.url);
-          if (!own) return { status: 403, ...userError("serverError.mcp.testSignInFirst") };
-          oauth = own.oauth;
-          target = { ...target, headers: own.key ? { [own.key.header]: own.key.value } : {} };
+        if (personal && isRemoteMcpServer(target)) {
+          const own = person?.(target.url), takesKey = !target.oauth && Object.keys(target.headers).length > 0;
+          if (!own && takesKey) return { status: 403, ...userError("serverError.mcp.testSignInFirst") };
+          if (own) oauth = own.oauth;
+          if (own?.key || takesKey) target = { ...target, headers: own?.key ? { [own.key.header]: own.key.value } : {} };
         } else if (!personal && isRemoteMcpServer(target)) {
           target = { ...target, headers: { ...target.headers, ...postizKeyHeaders(cfg.postiz, name, target) } };
         }
+        if (isRemoteMcpServer(target) && isGitee(target)) target = { ...target, headers: giteeHeaders(target.headers) };
         // Plain servers keep probing as they are saved; the app catalog is keyed by what actually runs.
         let cataloged: StoredMcpServer = parsed.server;
         if (!personal && deps.keys) {
@@ -280,7 +331,7 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
             sentSignIn = true;
           }
         }
-        const options = { tryReadOnlyTool: true, ...(personal ? {} : appCatalog?.probeOptions(name, cataloged) ?? {}), ...(asBot ? { asBot } : isRemoteMcpServer(target) ? {} : { asBot: deps.probeAs?.(target) ?? {} }) };
+        const options = { tryReadOnlyTool: !finance(name, parsed.server), ...(personal ? {} : appCatalog?.probeOptions(name, cataloged) ?? {}), ...(asBot ? { asBot } : isRemoteMcpServer(target) ? {} : { asBot: deps.probeAs?.(target) ?? {} }) };
         const viaBots = isRemoteMcpServer(target) ? deps.botsPath?.() ?? null : null;
         const probe = (server: typeof target) => viaBots && isRemoteMcpServer(server)
           ? probeAsBots(viaBots, name, server, signal, options)
@@ -304,6 +355,10 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
         // Test inside the renewal cooldown sent the same Bearer again, so it says nothing either way and keeps what is known.
         if (sentSignIn && isRemoteMcpServer(target) && oauth.isGoogleService(name, target.url) && (freshBearerRefused || result.ok)) {
           oauth.noteRefused(name, target.url, freshBearerRefused);
+        }
+        if (finance(name, parsed.server) && result.ok) {
+          if (!result.tools.length) return { status: 200, body: { ok: false, error: "No finance tools are available." } };
+          if (cfg.mcpServers?.[name] === raw) checked.set(name, raw);
         }
         return { status: 200, body: result };
       } finally {

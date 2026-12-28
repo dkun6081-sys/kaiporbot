@@ -55,6 +55,11 @@ function noSteps(): EngineUpdaterOptions["steps"] {
 }
 
 describe("the version table", () => {
+  it("pins Codex to a release with the GPT-6.3 model catalog", () => {
+    expect(ENGINE_VERSIONS.codex!.target).toBe("0.180.0");
+    expect(isNewerVersion(ENGINE_VERSIONS.codex!.target, "0.177.2")).toBe(true);
+  });
+
   it("pins every engine installable on this platform, at or above its minimum, and a standalone engine at its pinned build", () => {
     for (const driver of BUILT_IN_DRIVERS) {
       const installs = Boolean(npmPackageOf(driver.install) || driver.install?.standalone || driver.install?.managed);

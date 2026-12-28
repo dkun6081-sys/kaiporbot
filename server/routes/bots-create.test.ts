@@ -20,7 +20,7 @@ beforeEach(() => {
   rmSync(DATA_DIR, { recursive: true, force: true });
 });
 
-function fixture(options: { newBotComputer?: BotCreateRouteDeps["newBotComputer"]; cfg?: Partial<AppConfig> } = {}) {
+function fixture(options: Partial<Pick<BotCreateRouteDeps, "newBotComputer" | "maxWorkspaceBots" | "botLimitRaisable" | "makeRefusal">> & { cfg?: Partial<AppConfig> } = {}) {
   const store = new Store(() => sonnet);
   const asked: ModelSelection[] = [];
   const deps = {
@@ -31,7 +31,8 @@ function fixture(options: { newBotComputer?: BotCreateRouteDeps["newBotComputer"
     hostedWorkspace: false,
     hostedFullAccessRefusal: "",
     desktopManaged: true,
-    maxWorkspaceBots: 100,
+    maxWorkspaceBots: options.maxWorkspaceBots ?? 100,
+    botLimitRaisable: options.botLimitRaisable,
     paused: () => false,
     cloudOwnerKey: null,
     hostedModels: null,
@@ -42,6 +43,7 @@ function fixture(options: { newBotComputer?: BotCreateRouteDeps["newBotComputer"
     checkedModelSelection: (raw: unknown) => ({ ok: true, selection: raw as ModelSelection }),
     cloudOwnerSession: () => false,
     wireBot: (record: BotRecord) => record as unknown as WireBot,
+    ...(options.makeRefusal ? { makeRefusal: options.makeRefusal } : {}),
     ...(options.newBotComputer ? { newBotComputer: (selection: ModelSelection) => { asked.push(selection); return options.newBotComputer!(selection); } } : {}),
   } as unknown as BotCreateRouteDeps;
   const handler = createBotCreateRoutes(deps);
@@ -69,6 +71,17 @@ function fixture(options: { newBotComputer?: BotCreateRouteDeps["newBotComputer"
   return { create, post, asked, store };
 }
 
+describe("who may make a bot", () => {
+  it("answers with the team's rule when it keeps this person from it, and makes nothing", async () => {
+    const refused = { error: "Only admins of Acme can make bots. Ask Ada to make one for you.", code: "team_rule" as const, rule: "makeBots" as const };
+    const fx = fixture({ makeRefusal: () => refused });
+    const before = fx.store.bots.length;
+    expect(await fx.post({ name: "Ada" })).toEqual({ status: 403, body: refused });
+    expect(fx.store.bots.length).toBe(before);
+    expect((await fixture({ makeRefusal: () => null }).create({ name: "Ada" })).name).toBe("Ada");
+  });
+});
+
 describe("where a new bot works", () => {
   it("is This computer on the desktop app when nothing names a place, asked for the bot's own model", async () => {
     const fx = fixture({ newBotComputer: () => "local" });
@@ -94,8 +107,24 @@ describe("where a new bot works", () => {
   });
 });
 
+it("refuses a bot past the limit, and names the setting that raises it where the server's operator can", async () => {
+  const refused = async (botLimitRaisable?: boolean) => (await fixture({ maxWorkspaceBots: 0, botLimitRaisable }).post({ name: "Ada" }));
+  expect(await refused(true)).toMatchObject({ status: 409, body: { error: expect.stringMatching(/delete a bot you no longer need.*OMB_MAX_WORKSPACE_BOTS/) } });
+  expect((await refused()).body.error).not.toContain("OMB_MAX_WORKSPACE_BOTS");
+});
+
 describe("a new bot's MCP servers", () => {
   const names = (count: number) => Array.from({ length: count }, (_, i) => `server${i}`);
+
+  it("persists only the MCP servers explicitly selected for each new bot", async () => {
+    const fx = fixture();
+    const selected = await fx.create({ name: "Ada", useDefaults: false, settings: { mcpServers: ["gitee"] } });
+    const unselected = await fx.create({ name: "Bea", useDefaults: false, settings: { mcpServers: [] } });
+    expect(selected.mcpServers).toEqual(["gitee"]);
+    expect(fx.store.bot(selected.id)?.mcpServers).toEqual(["gitee"]);
+    expect(unselected.mcpServers).toEqual([]);
+    expect(fx.store.bot(unselected.id)?.mcpServers).toEqual([]);
+  });
 
   it("keeps more than 20, up to as many as the install holds", async () => {
     const fx = fixture({ newBotComputer: () => "local" });

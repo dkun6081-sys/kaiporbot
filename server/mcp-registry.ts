@@ -1,3 +1,4 @@
+import { isGitee, giteeTools, GITEE_WRITE } from "../shared/gitee.ts";
 import { z } from "zod";
 
 import { isGoogleServiceName } from "../shared/google-mcp.ts";
@@ -89,6 +90,7 @@ export interface RemoteMcpServerListing {
   type: "http" | "sse";
   url: string;
   headerKeys: string[];
+  giteeWrite?: boolean;
   enabled: boolean;
   resultBudget?: number;
   apps: boolean;
@@ -506,6 +508,7 @@ export function listMcpServers(raw: Record<string, unknown> | undefined): McpSer
         type: server.type,
         url: server.url,
         headerKeys: Object.keys(server.headers).sort(),
+        ...(isGitee(server) ? { giteeWrite: giteeTools(server.headers).some(name => GITEE_WRITE.includes(name)) } : {}),
         enabled: server.enabled,
         ...(server.resultBudget !== undefined ? { resultBudget: server.resultBudget } : {}),
         apps: server.apps !== false,

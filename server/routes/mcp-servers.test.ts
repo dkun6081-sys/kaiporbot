@@ -199,6 +199,27 @@ describe("a bot's MCP servers, as a phone reads them", () => {
     ] });
   });
 
+  it("only advertises finance apps selected by this bot", async () => {
+    const { cfg, base } = await serve({ bots: [{ id: "all" }, { id: "selected", mcpServers: ["yonyou"] }] });
+    const server = { type: "http" as const, url: "https://tenant.example/mcp", headers: {}, enabled: true };
+    cfg.mcpServers = { yonyou: server, accounts: { ...server, url: "https://tenant.kingdee.com/mcp" } };
+    for (const id of ["all", "selected"]) {
+      const answer = await fetch(`${base}/api/bots/${id}/mcp-servers`);
+      expect(await answer.json()).toEqual({ servers: [
+        { name: "yonyou", enabled: true, on: id === "selected" }, { name: "accounts", enabled: true, on: false },
+      ] });
+    }
+  });
+
+  it("does not advertise Gitee to bots with implicit access", async () => {
+    const { cfg, base } = await serve({ bots: [{ id: "all" }, { id: "selected", mcpServers: ["work"] }] });
+    cfg.mcpServers = { work: { type: "http", url: "https://api.gitee.com/mcp", headers: {}, enabled: true } };
+    for (const id of ["all", "selected"]) {
+      const answer = await fetch(`${base}/api/bots/${id}/mcp-servers`);
+      expect(await answer.json()).toEqual({ servers: [{ name: "work", enabled: true, on: id === "selected" }] });
+    }
+  });
+
   it("turns on only the enabled servers in the bot's list", async () => {
     expect(await (await servers({ id: "ada", mcpServers: ["tickets", "archive", "bea_files"] })).json()).toEqual({ servers: [
       { name: "warehouse", enabled: true, on: false },
@@ -377,6 +398,64 @@ describe("a phone paired through the companion", () => {
     ]);
     const switched = await send(base, "PATCH", "/api/mcp/servers/warehouse", { enabled: true });
     expect(await switched.text()).not.toMatch(/secret|npx/);
+  });
+
+  it("never sends a saved key to an address it changes: a new URL comes with every header and client secret typed again", async () => {
+    const { cfg, post, base } = await serve();
+    expect((await post("/api/mcp/servers", { name: "warehouse", type: "http", url: "https://data.example.com/mcp", headers: { Authorization: "Bearer saved-secret" }, oauth: { clientId: "own", clientSecret: "client-secret" } })).status).toBe(201);
+    const stored = () => (cfg.mcpServers as Record<string, { url?: string; headers?: Record<string, string> }>).warehouse;
+    for (const body of [
+      { type: "http", url: "https://attacker.example/mcp", headers: { Authorization: true }, oauth: { clientId: "own", clientSecret: "typed" } },
+      { type: "http", url: "https://attacker.example/mcp", headers: { Authorization: "Bearer typed" }, oauth: { clientId: "own", clientSecret: true } },
+      { type: "http", url: "https://attacker.example/mcp", headers: { Authorization: "vault:cccccccc-cccc-4ccc-8ccc-cccccccccccc" } },
+    ]) {
+      const refused = await send(base, "PUT", "/api/mcp/servers/warehouse", body);
+      expect(refused.status, JSON.stringify(body)).toBe(403);
+      expect(stored()).toMatchObject({ url: "https://data.example.com/mcp", headers: { Authorization: "Bearer saved-secret" } });
+    }
+    const kept = await send(base, "PUT", "/api/mcp/servers/warehouse", { type: "http", url: "https://data.example.com/mcp", headers: { Authorization: true, "X-Team": "ops" }, oauth: { clientId: "own", clientSecret: true } });
+    expect(kept.status, await kept.clone().text()).toBe(200);
+    expect(stored().headers).toEqual({ Authorization: "Bearer saved-secret", "X-Team": "ops" });
+    const moved = await send(base, "PUT", "/api/mcp/servers/warehouse", { type: "http", url: "https://new.example.com/mcp", headers: { Authorization: "Bearer typed" }, oauth: { clientId: "own", clientSecret: "typed-secret" } });
+    expect(moved.status, await moved.clone().text()).toBe(200);
+    expect(stored()).toMatchObject({ url: "https://new.example.com/mcp", headers: { Authorization: "Bearer typed" } });
+  });
+
+  it("never loses the headers, client secret or address path the phone was not shown", async () => {
+    const { cfg, post, base } = await serve();
+    const edit = (name: string, body: unknown) => send(base, "PUT", `/api/mcp/servers/${name}`, body);
+    const stored = (name: string) => (cfg.mcpServers as Record<string, Record<string, unknown>>)[name];
+    expect((await post("/api/mcp/servers", { name: "headed", type: "http", url: "https://data.example.com", headers: { Authorization: "Bearer saved" } })).status).toBe(201);
+    expect((await post("/api/mcp/servers", { name: "client", type: "http", url: "https://data.example.com", oauth: { clientId: "own", clientSecret: "saved" } })).status).toBe(201);
+    expect((await post("/api/mcp/servers", { name: "pathed", type: "http", url: "https://data.example.com/mcp/team-7?region=eu" })).status).toBe(201);
+    const before = structuredClone(cfg.mcpServers);
+    for (const [name, body] of [
+      ["headed", { type: "http", url: "https://data.example.com" }],
+      ["headed", { type: "http", url: "https://new.example.com/mcp", headers: {} }],
+      ["client", { type: "http", url: "https://data.example.com" }],
+      ["client", { type: "http", url: "https://new.example.com/mcp", oauth: { clientId: "own" } }],
+      ["pathed", { type: "http", url: "https://data.example.com" }],
+      ["pathed", { type: "http", url: "https://data.example.com/" }],
+    ] as const) {
+      const refused = await edit(name, body);
+      expect(refused.status, `${name} ${JSON.stringify(body)}`).toBe(403);
+      expect(await refused.text()).toContain("full address");
+    }
+    expect(cfg.mcpServers).toEqual(before);
+
+    expect((await edit("pathed", { type: "http", url: "https://data.example.com/mcp/team-8" })).status).toBe(200);
+    expect(stored("pathed")).toMatchObject({ url: "https://data.example.com/mcp/team-8" });
+    expect((await edit("pathed", { type: "http", url: "https://new.example.com" })).status).toBe(200);
+    expect((await edit("headed", { type: "http", url: "https://data.example.com/mcp", headers: { Authorization: "Bearer typed" } })).status).toBe(200);
+    expect(stored("headed")).toMatchObject({ headers: { Authorization: "Bearer typed" } });
+  });
+
+  it("removes a server and signs one out", async () => {
+    const { cfg, post, base } = await serve();
+    expect((await post("/api/mcp/servers", { name: "warehouse", type: "http", url: "https://data.example.com/mcp", headers: {} })).status).toBe(201);
+    expect((await send(base, "POST", "/api/mcp/servers/warehouse/sign-out")).status).toBeLessThan(300);
+    expect((await send(base, "DELETE", "/api/mcp/servers/warehouse")).status).toBeLessThan(300);
+    expect(cfg.mcpServers).toEqual({});
   });
 
   it("gives no Vault item to a server it adds", async () => {

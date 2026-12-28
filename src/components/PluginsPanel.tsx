@@ -28,9 +28,11 @@ import {
 import { SidebarPopoverMenu } from "./SidebarPopoverMenu";
 import { appCategoryLabel, CATEGORY_SECTION_SIZE, catalogCategory, catalogSections, connectorDescription, inCategory, listedConnection, rankCategories, withConnectedCards } from "@/lib/app-catalog";
 import { McpServersPanel } from "./McpServersPanel";
+import { FinanceMcpSetupCard } from "./FinanceMcpSetupCard";
 import { ComposioDashboardBanner } from "./ComposioDashboardBanner";
 import { composioAppName } from "./keys/ComposioUsers";
-import { HOSTED_MCP_APPS, mcpServerConnected, ownMcpServer, PARTNER_APPS, type HostedApp, type HostedConnections, type HostedMcpAppId } from "@/lib/hosted-mcp-apps";
+import { HOSTED_MCP_APPS, hostedConnections, mcpServerConnected, ownMcpServer, PARTNER_APPS, type HostedApp, type HostedConnections, type HostedMcpAppId } from "@/lib/hosted-mcp-apps";
+import { FINANCE_MCP_APPS, financeMcpAppOf, financeMcpSearchText, type FinanceMcpAppId } from "@/lib/finance-mcp-apps";
 import { isRemoteMcpListing, type McpServerListing } from "./mcp-draft";
 import { useSuggestedApps } from "@/lib/app-suggestions";
 import { matchesCatalogSearch, SUGGESTED_SECTION_SIZE } from "../../shared/app-suggestions";
@@ -38,6 +40,7 @@ import { TelegramConnection, useTelegram } from "./TelegramConnection";
 import { EmailCard } from "./EmailCard";
 import { ICloudCalendarCard } from "./ICloudCalendarCard";
 import { PostizCard } from "./PostizCard";
+import { ChinaSocialCard } from "./ChinaSocialCard";
 import { GOOGLE_CARD_SEARCH, GoogleCard } from "./GoogleCard";
 import { POSTIZ_CATALOG_CARD, POSTIZ_SEARCH } from "@/lib/postiz";
 import { X_CARD_SEARCH, XCard } from "./XCard";
@@ -165,6 +168,7 @@ export function PluginsPanel({ paged = false }: { paged?: boolean } = {}) {
   const [emailConnected, setEmailConnected] = useState<boolean | null>(null);
   const [googleConnected, setGoogleConnected] = useState<boolean | null>(null);
   const [mcpServers, setMcpServers] = useState<McpServerListing[]>([]);
+  const [financeSetupApp, setFinanceSetupApp] = useState<FinanceMcpAppId | null>(null);
   const githubSignedIn = useGithubConnected(); const githubShown = useGithubShown();
 
   const disconnectingRef = useRef<{ slug: string; label: string; account: ConnectorAccount } | null>(null);
@@ -436,13 +440,24 @@ export function PluginsPanel({ paged = false }: { paged?: boolean } = {}) {
   const searching = search.trim().length > 0;
   /** A search covers the whole catalog, whichever view it was typed in. */
   const listing: AppsFilter = searching && filter === "connected" ? "all" : filter;
-  const shownHosted = new Set(HOSTED_MCP_APPS.filter((app) => hostedShown(app, search, listing, hostedConnected)).map((app) => app.id));
+  const savedGitee = hostedConnected && !hostedConnected.gitee && hostedConnections(mcpServers).gitee;
+  const shownHosted = new Set(HOSTED_MCP_APPS.filter((app) => hostedShown(app, search, listing, hostedConnected)
+    || (app.id === "gitee" && listing === "connected" && savedGitee)).map((app) => app.id));
+  const financeConnected = useMemo(() => new Set(mcpServers.filter((server) => mcpServerConnected(server) && !server.keyOff && financeMcpAppOf(server)).map((server) => financeMcpAppOf(server)!.id)), [mcpServers]);
+  const financeShown = FINANCE_MCP_APPS.filter((app) => matchesCatalogSearch(financeMcpSearchText(app), search)
+    && (listing === "all" || (listing === "connected" && financeConnected.has(app.id))));
   const showEmail = (!search || `email mail imap smtp mailbox ${t("email.description")}`.toLowerCase().includes(search.toLowerCase().trim())) && (listing === "all" || (listing === "connected" && emailConnected !== false));
   const showICloud = matchesCatalogSearch(`iCloud Apple calendar CalDAV ${t("icloudCalendar.title")} ${t("icloudCalendar.description")}`, search) && (listing === "all" || (listing === "connected" && icloudConnected !== false));
   const showX = (!search || `${X_CARD_SEARCH} ${t("apps.x.description")}`.toLowerCase().includes(search.toLowerCase().trim())) && (listing === "all" || (listing === "connected" && xConnected !== false));
   const showGithub = githubShown && (!search || `${GITHUB_CARD_SEARCH} ${t("githubSignIn.pitch")}`.toLowerCase().includes(search.toLowerCase().trim())) && (listing === "all" || (listing === "connected" && githubSignedIn === true));
   const showGoogle = (!search || `${GOOGLE_CARD_SEARCH} ${t("google.description")}`.toLowerCase().includes(search.toLowerCase().trim())) && (listing === "all" || (listing === "connected" && googleConnected !== false));
   const showPostiz = (!search || `${POSTIZ_SEARCH} ${t("postiz.description")}`.toLowerCase().includes(search.toLowerCase().trim())) && (listing === "all" || (listing === "connected" && postizConnected !== false));
+  const showDouyin = listing === "all" && (!category || searching)
+    && matchesCatalogSearch(`douyin 抖音 ${t("chinaSocial.douyin.title")} ${t("chinaSocial.douyin.description")}`, search);
+  const showChannels = listing === "all" && (!category || searching)
+    && matchesCatalogSearch(`channels wechat 微信 视频号 ${t("chinaSocial.channels.title")} ${t("chinaSocial.channels.description")}`, search);
+  const showXiaohongshu = listing === "all" && (!category || searching)
+    && matchesCatalogSearch(`xiaohongshu rednote 小红书 ${t("chinaSocial.xiaohongshu.title")} ${t("chinaSocial.xiaohongshu.description")}`, search);
   const activeApp = useCallback((slug: string) => hasActiveConnection(status[slug]), [status]);
   const signedOut = useMemo(() => listing === "connected" ? matching.filter((card) => isConnected(card.slug) && !activeApp(card.slug)) : [], [listing, matching, isConnected, activeApp]);
   const visible = useMemo(() => (listing === "connected" ? matching.filter((card) => activeApp(card.slug)) : matching)
@@ -451,7 +466,7 @@ export function PluginsPanel({ paged = false }: { paged?: boolean } = {}) {
     .map(({ card }) => card), [listing, matching, isConnected, activeApp]);
   const connectedHosted = HOSTED_MCP_APPS.filter((app) => hostedConnected?.[app.id]);
   const ownServers = mcpServers.filter((server) => ownMcpServer(server));
-  const ownServerShown = (server: McpServerListing) => matchesCatalogSearch(`${server.name} ${isRemoteMcpListing(server) ? server.url : [server.command, ...server.args].join(" ")}`, search);
+  const ownServerShown = (server: McpServerListing) => !financeMcpAppOf(server) && matchesCatalogSearch(`${server.name} ${isRemoteMcpListing(server) ? server.url : [server.command, ...server.args].join(" ")}`, search);
   const connectedCount = Object.values(status).filter(hasActiveConnection).length + connectedHosted.length + ownServers.filter(mcpServerConnected).length + Number(emailConnected === true) + Number(githubSignedIn === true) + Number(xConnected === true) + Number(postizConnected === true) + Number(googleConnected === true) + Number(icloudConnected === true) + Number(telegram.status?.state === "connected");
   const connectedEmptyCopy = connectedInventoryCopy(inventoryPhase);
   const close = () => dispatch({ type: "togglePlugins", open: false });
@@ -481,7 +496,8 @@ export function PluginsPanel({ paged = false }: { paged?: boolean } = {}) {
   const postizHere = showPostiz && (!inCategoryView || inCategory(POSTIZ_CATALOG_CARD, category));
   const hostedHere = (id: HostedMcpAppId) => shownHosted.has(id) && (!inCategoryView || hostedCategories.get(id) === category);
   const githubHere = showGithub && (!inCategoryView || inCategory({ slug: "github", categories: GITHUB_CARD_CATEGORIES }, category));
-  const nativeCardsShown = showTelegram || (!inCategoryView && (shownHosted.size > 0 || showEmail || showICloud || showX || showGoogle)) || HOSTED_MCP_APPS.some((app) => hostedHere(app.id)) || postizHere || githubHere || (filter === "connected" && ownServers.some((server) => server.enabled && ownServerShown(server)));
+  const financeHere = financeShown.length > 0 && !inCategoryView;
+  const nativeCardsShown = showTelegram || financeHere || (!inCategoryView && (shownHosted.size > 0 || showEmail || showICloud || showX || showGoogle)) || HOSTED_MCP_APPS.some((app) => hostedHere(app.id)) || postizHere || showDouyin || showChannels || showXiaohongshu || githubHere || (filter === "connected" && ownServers.some((server) => server.enabled && ownServerShown(server)));
   const categoryCards = useMemo(() => inCategoryView ? visible.filter((card) => inCategory(card, category)) : visible, [inCategoryView, visible, category]);
   const sectioned = filter === "all" && !searching && category === null;
   const sections = useMemo(() => sectioned ? catalogSections(visible, activeApp, ranked.inline) : [], [sectioned, visible, activeApp, ranked]);
@@ -799,6 +815,7 @@ export function PluginsPanel({ paged = false }: { paged?: boolean } = {}) {
                   </>
                 )}
               >
+                {financeHere && financeShown.map((app) => <FinanceMcpSetupCard key={app.id} app={app} server={mcpServers.find(server => financeMcpAppOf(server)?.id === app.id && mcpServerConnected(server) && !server.keyOff) ?? mcpServers.find(server => financeMcpAppOf(server)?.id === app.id)} servers={mcpServers} onOpenMcp={() => { setFinanceSetupApp(app.id); chooseFilter("mcp"); }} />)}
                 <McpServersPanel hostedCards={{ shown: hostedHere, suggested: suggestedSlots, onConnections: setHostedConnected, onServers: setMcpServers, ...(filter === "connected" ? { ownServers: { shown: ownServerShown, manage: () => chooseFilter("mcp") } } : {}) }} refreshKey={cardsRefresh} />
                 <div data-native-card="github" className={githubHere && !githubSectioned ? "contents" : "hidden"}><GithubAppCard refreshKey={cardsRefresh} /></div>
                 <div data-native-card="x" className={showX && !inCategoryView ? "contents" : "hidden"}><XCard refreshKey={cardsRefresh} onConnection={setXConnected} /></div>
@@ -806,6 +823,9 @@ export function PluginsPanel({ paged = false }: { paged?: boolean } = {}) {
                 <div data-native-card="email" className={showEmail && !inCategoryView ? "contents" : "hidden"}><EmailCard refreshKey={cardsRefresh} onConnection={setEmailConnected} /></div>
                 <div data-native-card="icloudcalendar" className={showICloud && !inCategoryView ? "contents" : "hidden"}><ICloudCalendarCard refreshKey={cardsRefresh} onConnection={setICloudConnected} /></div>
                 <div data-native-card="postiz" className={postizHere ? "contents" : "hidden"}><PostizCard refreshKey={cardsRefresh} onConnection={setPostizConnected} /></div>
+                <div data-native-card="douyin" className={showDouyin ? "contents" : "hidden"}><ChinaSocialCard platform="douyin" /></div>
+                <div data-native-card="channels" className={showChannels ? "contents" : "hidden"}><ChinaSocialCard platform="channels" /></div>
+                <div data-native-card="xiaohongshu" className={showXiaohongshu ? "contents" : "hidden"}><ChinaSocialCard platform="xiaohongshu" /></div>
                 {tileWindow.render(renderTile)}
               </AppsSection>
               {signedOut.length > 0 && (
@@ -819,7 +839,7 @@ export function PluginsPanel({ paged = false }: { paged?: boolean } = {}) {
 
           {filter !== "connected" && category === null && (
             <div className={cn(filter === "all" && "mt-8 border-t border-hairline/30 pt-6", filter === "mcp" && "pt-1")}>
-              <McpServersPanel embedded hideHosted={filter === "all"} />
+              <McpServersPanel embedded financeSetupApp={surface === "mcp" ? financeSetupApp : null} onFinanceSetupOpened={() => setFinanceSetupApp(null)} hideHosted={filter === "all"} />
             </div>
           )}
         </div>

@@ -23,6 +23,8 @@ const recordSchema = z.object({
   tokenEndpoint: z.string().optional(),
   revocationEndpoint: z.string().optional(),
   tokens: tokensSchema.optional(),
+  /** When the person signed in: every renewal keeps it, so it tells one sign-in from the next. */
+  signedInAt: z.number().optional(),
   /** The Google account the shared Google sign-in is for (its email): shown on the card, and Google's login_hint. */
   account: z.string().optional(),
   /** Google refused every call made with this sign-in after renewing it: its app was not made for an AI agent. Kept so
@@ -71,6 +73,8 @@ export class McpOAuthStore {
   get lock(): SignInLock | null {
     return this.backing.lock;
   }
+
+  get encrypted(): boolean { return this.backing.sealed === true && !this.backing.lock; }
 
   get(name: string, url: string): McpOAuthRecord | undefined {
     const record = this.read().servers[name];

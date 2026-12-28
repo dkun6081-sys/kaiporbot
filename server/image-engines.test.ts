@@ -160,7 +160,7 @@ describe.skipIf(process.platform === "win32")("the engine updater with image cop
     expect(plans.map((plan) => plan.npm).sort()).toEqual([CLAUDE, CODEX]);
     const m = machine();
     install(m.image, CLAUDE, "2.1.330");
-    install(m.image, CODEX, "0.171.0");
+    install(m.image, CODEX, ENGINE_VERSIONS.codex!.target);
     vi.stubEnv("OMB_IMAGE_ENGINES", m.image);
     const { engines, npmLatest, updateNpm, installStandalone } = updater(m, { [CLAUDE]: "2.1.300", [CODEX]: "0.160.0" });
     await engines.check();
@@ -204,7 +204,7 @@ describe.skipIf(process.platform === "win32")("the engine updater with image cop
     install(m.image, CLAUDE, "2.1.330");
     install(m.image, CODEX, "0.171.0");
     vi.stubEnv("OMB_IMAGE_ENGINES", m.image);
-    const { engines, updateNpm } = updater(m, { [CLAUDE]: "2.1.300", [CODEX]: "0.172.0" });
+    const { engines, updateNpm } = updater(m, { [CLAUDE]: "2.1.300", [CODEX]: ENGINE_VERSIONS.codex!.target });
     await engines.check();
     expect(updateNpm.mock.calls.map(([options]) => options.pkg)).toEqual([CLAUDE]);
   });

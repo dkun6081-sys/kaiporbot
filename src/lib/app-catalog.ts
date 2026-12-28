@@ -72,6 +72,7 @@ export function catalogSections<Card extends CatalogCard>(
 // Catalog categories and blurbs come in English; the known ones show in the app's language.
 const APP_CATEGORY_COPY: Record<string, string> = {
   productivity: "productivity",
+  "developer": "developerTools",
   "developer tools": "developerTools",
   communication: "communication",
   files: "files",

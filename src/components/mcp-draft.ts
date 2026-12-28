@@ -15,6 +15,7 @@ export interface RemoteMcpListing extends McpResultBudgetListing {
   type: "http" | "sse";
   url: string;
   headerKeys: string[];
+  giteeWrite?: boolean;
   enabled: boolean;
   auth?: "signed-in" | "needs-sign-in";
   oauth?: McpOAuthClientListing;
