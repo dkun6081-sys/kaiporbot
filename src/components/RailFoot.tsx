@@ -63,7 +63,7 @@ function FootButtons({ view }: { view: FootView }) {
 }
 
 /** What the foot asks the page beside it to open; main accepts only these (RAIL_ACTIONS, electron/chrome-rail.mjs). */
-type RailAction = import("../../electron/chrome-rail.mjs").RailAction;
+type RailAction = Parameters<NonNullable<NonNullable<NonNullable<Window["ogb"]>["rail"]>["act"]>>[0];
 const railAct = (action: RailAction) => void window.ogb?.rail?.act?.(action)?.catch(() => {});
 
 /** The window rail's foot, on the rail's own page: what it opens, it asks the page beside it to open (RailFootRelay), and
