@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "candidateVersion": "0.1.221",
+  "candidateVersion": "0.1.223",
   "connectors": [
     {
       "id": "adplug",
