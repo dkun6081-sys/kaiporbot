@@ -1,0 +1,56 @@
+{
+  "product": "Kaipor Bot",
+  "version": "0.1.223",
+  "publishedAt": "2026-12-28",
+  "channel": "stable",
+  "platforms": [
+    {
+      "platform": "macOS",
+      "architecture": "Apple silicon",
+      "status": "available",
+      "artifact": "KaiporBot-0.1.223-arm64.dmg",
+      "sizeLabel": "约 348 MB",
+      "sha256": "f8064d31bea15f71282e4e2759491da4cae0caa15ac462899276800cdac93616",
+      "download": "https://github.com/dkun6081-sys/kaiporbot/releases/download/v0.1.223/KaiporBot-0.1.223-arm64.dmg",
+      "signature": "Developer ID 签名",
+      "notarization": "已通过 Apple 公证"
+    },
+    {
+      "platform": "macOS",
+      "architecture": "Intel",
+      "status": "available",
+      "artifact": "KaiporBot-0.1.223-x64.dmg",
+      "sizeLabel": "约 370 MB",
+      "sha256": "857aa6c883e5cdde087329e2f894fd0a7e796b9cb7659e2ff9875c512fdcbd9f",
+      "download": "https://github.com/dkun6081-sys/kaiporbot/releases/download/v0.1.223/KaiporBot-0.1.223-x64.dmg",
+      "signature": "Developer ID 签名",
+      "notarization": "已通过 Apple 公证"
+    },
+    {
+      "platform": "Windows",
+      "architecture": "x64",
+      "status": "coming-soon",
+      "next": "完成 Windows 构建、签名与安装验收",
+      "nextEnglish": "Complete Windows build, signing, and installation verification"
+    },
+    {
+      "platform": "Android",
+      "architecture": "Android 手机",
+      "status": "coming-soon",
+      "next": "确定安装包与分发方式并完成验收",
+      "nextEnglish": "Confirm the package and distribution method"
+    },
+    {
+      "platform": "iOS",
+      "architecture": "iPhone",
+      "status": "coming-soon",
+      "next": "完成应用包并确定上架渠道",
+      "nextEnglish": "Complete packaging and confirm the distribution channel"
+    }
+  ],
+  "releaseNotes": [
+    "Kaipor Bot 0.1.223 macOS 正式签名与公证版本。",
+    "Apple silicon 与 Intel 均提供 DMG 安装包。",
+    "本页面链接指向 GitHub 正式发行附件。"
+  ]
+}

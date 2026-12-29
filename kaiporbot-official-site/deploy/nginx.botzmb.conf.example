@@ -1,0 +1,31 @@
+server {
+    listen 80;
+    server_name botzmb.dakunai.com.cn;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name botzmb.dakunai.com.cn;
+
+    root /srv/kaiporbot-official-site;
+    index index.html;
+
+    # Replace these with the server's managed certificate paths.
+    ssl_certificate     /etc/letsencrypt/live/botzmb.dakunai.com.cn/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/botzmb.dakunai.com.cn/privkey.pem;
+
+    location /downloads/ {
+        add_header Content-Disposition 'attachment';
+        add_header X-Content-Type-Options nosniff;
+        types { }
+        default_type application/octet-stream;
+        try_files $uri =404;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+        add_header X-Content-Type-Options nosniff;
+        add_header Referrer-Policy strict-origin-when-cross-origin;
+    }
+}
