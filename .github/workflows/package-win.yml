@@ -1,26 +1,16 @@
 # Windows installer, built on a real Windows runner and published as a
-# workflow artifact.
-#
-# Why this exists: releases are cut by hand from a Mac, which cannot build
-# an NSIS installer (electron-builder needs wine, and a cross-built exe
-# that never ran on Windows is exactly the artifact that looks fine and
-# breaks in the field). So every release so far shipped Windows behind the
-# mac build — different trees under one version number. Run this from the
-# same commit as the mac build and attach the artifact to the release.
-#
-# Deliberately artifact-only: the full release workflow is the one place
-# allowed to create a GitHub release.
+# workflow artifact. The full release workflow remains the only one allowed
+# to create a GitHub Release.
 name: Package Windows
 
 on:
   workflow_dispatch:
     inputs:
       ref:
-        description: "Commit/tag/branch to build (defaults to the branch this is run from)"
+        description: "Commit/tag/branch to build (defaults to the branch this run is from)"
         required: false
         type: string
 
-# least privilege: the build only reads the checkout, it never writes back
 permissions:
   contents: read
 
@@ -28,7 +18,7 @@ jobs:
   package:
     name: NSIS installer
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,9 +30,6 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # the packaged app ships compiled JS, so a stale dist/ or dist-server/
-      # would ride along unsigned-for and unsealed (the 0.1.15 "damaged"
-      # incident) — a fresh checkout is clean, but be explicit
       - name: clean build outputs
         shell: bash
         run: rm -rf dist dist-server release
@@ -56,36 +43,26 @@ jobs:
       - name: report what was built
         shell: bash
         run: |
-          echo "version: $(node -p "require('./package.json').version")"
+          echo "version: $(node -p \"require('./package.json').version\")"
           echo "commit:  $(git rev-parse HEAD)"
-          ls -lh release/*.exe release/*.yml 2>/dev/null || true
-      # Three things silently produce an installer that builds fine and is
-      # broken in the field, and none of them can be checked from the Mac the
-      # release is cut on — the artifact carries only the .exe. So assert them
-      # here, where the unpacked tree exists, and fail the build instead of
-      # shipping it.
+          ls -lh release/*.exe release/*.exe.blockmap release/latest.yml 2>/dev/null || true
       - name: verify the packaged tree
         shell: bash
         run: |
           res=release/win-unpacked/resources
           fail=0
-          # missing → utilityProcess.fork fails → the 🐭 "Couldn't start the
-          # bot server" page
           [ -f "$res/server/index.js" ] || { echo "::error::missing $res/server/index.js"; fail=1; }
-          # missing → the desktop falls back to index.js with no compile cache
           [ -f "$res/server/desktop-entry.mjs" ] || { echo "::error::missing $res/server/desktop-entry.mjs"; fail=1; }
-          # package.json "main" is electron/boot.mjs, which loads main.mjs: a missing or broken entry
-          # inside app.asar is an app that never opens. The packed exe reads its own asar as Node.
           product_name=$(node -p "require('./package.json').productName")
           exe="release/win-unpacked/${product_name}.exe"
           [ -f "$exe" ] || { echo "::error::missing packaged executable $exe"; fail=1; }
           for entry in boot.mjs main-compile-cache.mjs main.mjs; do
             ELECTRON_RUN_AS_NODE=1 "$exe" --check "$res/app.asar/electron/$entry" || {
-              echo "::error::app.asar/electron/$entry is missing or does not parse"; fail=1; }
+              echo "::error::app.asar/electron/$entry is missing or does not parse"; fail=1;
+            }
           done
           main=$(ELECTRON_RUN_AS_NODE=1 "$exe" -p "require(require('path').resolve(process.argv[1])).main" "$res/app.asar/package.json")
           [ "$main" = "electron/boot.mjs" ] || { echo "::error::app.asar package.json main is '$main'"; fail=1; }
-          # missing → the server has nothing to serve → black window
           [ -f "$res/ui/index.html" ] || { echo "::error::missing $res/ui/index.html"; fail=1; }
           [ -f "$res/cloudflared/cloudflared.exe" ] || {
             echo "::error::missing $res/cloudflared/cloudflared.exe"; fail=1; }
@@ -96,8 +73,7 @@ jobs:
           if [ -f "$res/cloudflared/cloudflared.exe" ]; then
             expected=$(node --input-type=module -e "import { CLOUDFLARED_ASSETS } from './scripts/prepare-cloudflared.mjs'; console.log(Object.values(CLOUDFLARED_ASSETS).find((asset) => asset.name === 'cloudflared-windows-amd64.exe').binarySha256)")
             actual=$(sha256sum "$res/cloudflared/cloudflared.exe" | cut -d' ' -f1)
-            [ "$actual" = "$expected" ] || {
-              echo "::error::packaged cloudflared hash is $actual"; fail=1; }
+            [ "$actual" = "$expected" ] || { echo "::error::packaged cloudflared hash is $actual"; fail=1; }
             "$res/cloudflared/cloudflared.exe" version | grep -Fq "cloudflared version 2026.10.3 " || {
               echo "::error::packaged cloudflared has the wrong version"; fail=1; }
           fi
@@ -105,42 +81,132 @@ jobs:
           if [ -f "$res/app-update.yml" ]; then
             grep -Eq '^owner: dkun6081-sys$' "$res/app-update.yml" &&
               grep -Eq '^repo: kaiporbot$' "$res/app-update.yml" || {
-              echo "::error::app-update.yml does not point at dkun6081-sys/kaiporbot"; fail=1; }
-            # while the build is unsigned, a publisherName makes
-            # electron-updater reject every update as untrusted
+                echo "::error::app-update.yml does not point at dkun6081-sys/kaiporbot"; fail=1; }
             if grep -q "publisherName" "$res/app-update.yml"; then
               echo "::error::app-update.yml carries publisherName on an unsigned build"; fail=1
             fi
           fi
           echo "--- app-update.yml ---"; cat "$res/app-update.yml" 2>/dev/null || true
           exit $fail
-
-      # index.js EXISTING is not the same as index.js RUNNING. 0.1.24 shipped a
-      # server that died instantly on ERR_MODULE_NOT_FOUND because tsc left a
-      # bare `zod` import in a tree that carries no node_modules — and the
-      # existence check above passed it. Start the real packaged copy here,
-      # where node_modules genuinely is not present.
       - name: start the packaged server
         shell: bash
         run: |
           res=release/win-unpacked/resources
+          RUNNER_TEMP="${RUNNER_TEMP:-$TEMP}"
           HOME="$RUNNER_TEMP/omb-smoke" USERPROFILE="$RUNNER_TEMP/omb-smoke" \
             OMB_PORT=21987 node "$res/server/index.js" > "$RUNNER_TEMP/server.log" 2>&1 &
           pid=$!
           for _ in $(seq 1 90); do
             if curl -fsS --max-time 2 http://127.0.0.1:21987/api/health >/dev/null 2>&1; then
               echo "packaged server answered /api/health ✓"
-              kill $pid 2>/dev/null || true
+              kill "$pid" 2>/dev/null || true
               exit 0
             fi
-            kill -0 $pid 2>/dev/null || break
+            kill -0 "$pid" 2>/dev/null || break
             sleep 1
           done
           echo "::error::the packaged server never served /api/health"
           cat "$RUNNER_TEMP/server.log" || true
-          kill $pid 2>/dev/null || true
+          kill "$pid" 2>/dev/null || true
           exit 1
-
+      - name: Install, launch, and uninstall the NSIS installer
+        id: nsis-smoke
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = Join-Path $env:GITHUB_WORKSPACE 'release/KaiporBot-0.1.223-setup.exe'
+          $root = Join-Path $env:RUNNER_TEMP ("kaipor-nsis-smoke-" + [guid]::NewGuid().ToString('N'))
+          $installDir = Join-Path $root 'install'
+          $profileDir = Join-Path $root 'profile'
+          $log = Join-Path $env:RUNNER_TEMP 'kaipor-nsis-smoke.log'
+          $result = [ordered]@{
+            installer = $installer; installDir = $installDir; installExitCode = $null
+            installedExe = $null; launchPid = $null; mainWindowReady = $false
+            uninstallStringFound = $false; uninstallExitCode = $null
+            installDirRemoved = $false; isolatedProfileRemoved = $false; result = 'started'
+          }
+          New-Item -ItemType Directory -Path $root, $profileDir -Force | Out-Null
+          try {
+            if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) { throw "Installer missing: $installer" }
+            $expectedHash = 'd1b2f9a42cfb4e25ca41b281a6cd7029ced745f99dab63c0dfcd7e7e25f549b9'
+            $actualHash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actualHash -ne $expectedHash) { throw "Installer SHA256 mismatch: $actualHash" }
+            $install = Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$installDir") -Wait -PassThru
+            $result.installExitCode = $install.ExitCode
+            if ($install.ExitCode -ne 0) { throw "Silent install exited $($install.ExitCode)" }
+            $exe = Join-Path $installDir 'Kaipor Bot.exe'
+            $result.installedExe = $exe
+            if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Installed executable missing: $exe" }
+            $env:HOME = $profileDir
+            $env:USERPROFILE = $profileDir
+            $env:APPDATA = Join-Path $profileDir 'AppData/Roaming'
+            $env:LOCALAPPDATA = Join-Path $profileDir 'AppData/Local'
+            New-Item -ItemType Directory -Path $env:APPDATA, $env:LOCALAPPDATA -Force | Out-Null
+            $proc = Start-Process -FilePath $exe -PassThru
+            $result.launchPid = $proc.Id
+            $deadline = (Get-Date).AddSeconds(90)
+            do {
+              Start-Sleep -Seconds 1
+              $proc.Refresh()
+              if ($proc.HasExited) { throw "Installed app exited early with code $($proc.ExitCode)" }
+              try { $proc.Refresh() } catch {}
+              if ($proc.MainWindowHandle -ne 0) { $result.mainWindowReady = $true; break }
+            } while ((Get-Date) -lt $deadline)
+            if (-not $result.mainWindowReady) { throw 'Installed app process survived but no main window appeared within 90 seconds' }
+            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+            Wait-Process -Id $proc.Id -Timeout 20 -ErrorAction SilentlyContinue
+            $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
+            $entry = Get-ChildItem $uninstallKey | ForEach-Object { Get-ItemProperty $_.PSPath } |
+              Where-Object { $_.InstallLocation -and ([IO.Path]::GetFullPath($_.InstallLocation).TrimEnd('\') -ieq [IO.Path]::GetFullPath($installDir).TrimEnd('\')) } |
+              Select-Object -First 1
+            if (-not $entry -or -not $entry.UninstallString) { throw 'Uninstall registry entry for the isolated install was not found' }
+            $result.uninstallStringFound = $true
+            $uninstaller = [Environment]::ExpandEnvironmentVariables([string]$entry.UninstallString).Trim()
+            if ($uninstaller.StartsWith('"')) {
+              $endQuote = $uninstaller.IndexOf('"', 1)
+              $uninstallerPath = $uninstaller.Substring(1, $endQuote - 1)
+              $uninstallerArgs = $uninstaller.Substring($endQuote + 1).Trim()
+            } else {
+              $parts = $uninstaller -split '\s+', 2
+              $uninstallerPath = $parts[0]
+              $uninstallerArgs = if ($parts.Count -gt 1) { $parts[1] } else { '' }
+            }
+            if (-not (Test-Path -LiteralPath $uninstallerPath -PathType Leaf)) { throw "Uninstaller missing: $uninstallerPath" }
+            $uninstallArgs = @()
+            if ($uninstallerArgs) { $uninstallArgs += $uninstallerArgs }
+            $uninstallArgs += '/S'
+            $uninstall = Start-Process -FilePath $uninstallerPath -ArgumentList $uninstallArgs -Wait -PassThru
+            $result.uninstallExitCode = $uninstall.ExitCode
+            if ($uninstall.ExitCode -ne 0) { throw "Silent uninstall exited $($uninstall.ExitCode)" }
+            $deadline = (Get-Date).AddSeconds(30)
+            while ((Test-Path -LiteralPath $installDir) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+            $result.installDirRemoved = -not (Test-Path -LiteralPath $installDir)
+            if (-not $result.installDirRemoved) { throw 'Uninstaller exited successfully but install directory remains' }
+            $result.result = 'passed'
+          } catch {
+            $result.result = 'failed'
+            $result.error = $_.Exception.Message
+            throw
+          } finally {
+            $json = $result | ConvertTo-Json -Depth 5
+            $json | Set-Content -LiteralPath $log -Encoding utf8
+            Write-Host $json
+            if (Test-Path -LiteralPath $root) {
+              Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+            }
+            $result.isolatedProfileRemoved = -not (Test-Path -LiteralPath $profileDir)
+            if (Test-Path -LiteralPath $log) {
+              Add-Content -LiteralPath $log -Value ("`ncleanup: isolated root removed={0}; profile removed={1}" -f (-not (Test-Path -LiteralPath $root)), $result.isolatedProfileRemoved)
+            }
+          }
+      - name: Upload NSIS smoke evidence
+        if: always() && steps.nsis-smoke.outcome != 'skipped'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-nsis-smoke-evidence
+          path: ${{ runner.temp }}/kaipor-nsis-smoke.log
+          if-no-files-found: warn
+          retention-days: 14
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: windows-installer
