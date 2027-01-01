@@ -1,1 +1,151 @@
-IyBXaW5kb3dzIGluc3RhbGxlciwgYnVpbHQgb24gYSByZWFsIFdpbmRvd3MgcnVubmVyIGFuZCBwdWJsaXNoZWQgYXMgYQojIHdvcmtmbG93IGFydGlmYWN0LgojCiMgV2h5IHRoaXMgZXhpc3RzOiByZWxlYXNlcyBhcmUgY3V0IGJ5IGhhbmQgZnJvbSBhIE1hYywgd2hpY2ggY2Fubm90IGJ1aWxkCiMgYW4gTlNJUyBpbnN0YWxsZXIgKGVsZWN0cm9uLWJ1aWxkZXIgbmVlZHMgd2luZSwgYW5kIGEgY3Jvc3MtYnVpbHQgZXhlCiMgdGhhdCBuZXZlciByYW4gb24gV2luZG93cyBpcyBleGFjdGx5IHRoZSBhcnRpZmFjdCB0aGF0IGxvb2tzIGZpbmUgYW5kCiMgYnJlYWtzIGluIHRoZSBmaWVsZCkuIFNvIGV2ZXJ5IHJlbGVhc2Ugc28gZmFyIHNoaXBwZWQgV2luZG93cyBiZWhpbmQgdGhlCiMgbWFjIGJ1aWxkIOKAlCBkaWZmZXJlbnQgdHJlZXMgdW5kZXIgb25lIHZlcnNpb24gbnVtYmVyLiBSdW4gdGhpcyBmcm9tIHRoZQojIHNhbWUgY29tbWl0IGFzIHRoZSBtYWMgYnVpbGQgYW5kIGF0dGFjaCB0aGUgYXJ0aWZhY3QgdG8gdGhlIHJlbGVhc2UuCiMKIyBEZWxpYmVyYXRlbHkgYXJ0aWZhY3Qtb25seTogdGhlIGZ1bGwgcmVsZWFzZSB3b3JrZmxvdyBpcyB0aGUgb25lIHBsYWNlCiMgYWxsb3dlZCB0byBjcmVhdGUgYSBHaXRIdWIgcmVsZWFzZS4KbmFtZTogUGFja2FnZSBXaW5kb3dzCgpvbjoKICB3b3JrZmxvd19kaXNwYXRjaDoKICAgIGlucHV0czoKICAgICAgcmVmOgogICAgICAgIGRlc2NyaXB0aW9uOiAiQ29tbWl0L3RhZy9icmFuY2ggdG8gYnVpbGQgKGRlZmF1bHRzIHRvIHRoZSBicmFuY2ggdGhpcyBpcyBydW4gZnJvbSkiCiAgICAgICAgcmVxdWlyZWQ6IGZhbHNlCiAgICAgICAgdHlwZTogc3RyaW5nCgojIGxlYXN0IHByaXZpbGVnZTogdGhlIGJ1aWxkIG9ubHkgcmVhZHMgdGhlIGNoZWNrb3V0LCBpdCBuZXZlciB3cml0ZXMgYmFjawpwZXJtaXNzaW9uczoKICBjb250ZW50czogcmVhZAoKam9iczoKICBwYWNrYWdlOgogICAgbmFtZTogTlNJUyBpbnN0YWxsZXIKICAgIHJ1bnMtb246IHdpbmRvd3MtbGF0ZXN0CiAgICB0aW1lb3V0LW1pbnV0ZXM6IDMwCiAgICBzdGVwczoKICAgICAgLSB1c2VzOiBhY3Rpb25zL2NoZWNrb3V0QDNkM2M0MmU1YWFjNWJhODA1ODI1ZGE3NjQxMGMxODEyNzNiYTkwYjEgIyB2Ny4wLjEKICAgICAgICB3aXRoOgogICAgICAgICAgcmVmOiAke3sgaW5wdXRzLnJlZiB8fCBnaXRodWIucmVmIH19CiAgICAgICAgICBwZXJzaXN0LWNyZWRlbnRpYWxzOiBmYWxzZQogICAgICAtIHVzZXM6IHBucG0vYWN0aW9uLXNldHVwQGZmMzc4ZWJlNmIyMjViMDY4MGI4MWMxYWQ0NDk4YWUwZDFkM2E1ZTMgIyB2Ni4wLjEwCiAgICAgIC0gdXNlczogYWN0aW9ucy9zZXR1cC1ub2RlQDgyMDc2Mjc4NjAyNjc0MGM3NmYzNjA4NWIwZWZjNDdhMzFmZTUwMjAgIyB2Ny4wLjAKICAgICAgICB3aXRoOgogICAgICAgICAgbm9kZS12ZXJzaW9uOiAyNAogICAgICAgICAgY2FjaGU6IHBucG0KICAgICAgLSBydW46IHBucG0gaW5zdGFsbCAtLWZyb3plbi1sb2NrZmlsZQogICAgICAjIHRoZSBwYWNrYWdlZCBhcHAgc2hpcHMgY29tcGlsZWQgSlMsIHNvIGEgc3RhbGUgZGlzdC8gb3IgZGlzdC1zZXJ2ZXIvCiAgICAgICMgd291bGQgcmlkZSBhbG9uZyB1bnNpZ25lZC1mb3IgYW5kIHVuc2VhbGVkICh0aGUgMC4xLjE1ICJkYW1hZ2VkIgogICAgICAjIGluY2lkZW50KSDigJQgYSBmcmVzaCBjaGVja291dCBpcyBjbGVhbiwgYnV0IGJlIGV4cGxpY2l0CiAgICAgIC0gbmFtZTogY2xlYW4gYnVpbGQgb3V0cHV0cwogICAgICAgIHNoZWxsOiBiYXNoCiAgICAgICAgcnVuOiBybSAtcmYgZGlzdCBkaXN0LXNlcnZlciByZWxlYXNlCiAgICAgIC0gcnVuOiBwbnBtIHBhY2thZ2U6d2luCiAgICAgIC0gbmFtZTogVmVyaWZ5IHRoZSBidW5kbGVkIGJyb3dzZXIgd2l0aCBhbiBlbXB0eSBob21lCiAgICAgICAgcnVuOiBub2RlIHNjcmlwdHMvc21va2UtYnJvd3Nlci1idW5kbGUubWpzIC0tcmVzb3VyY2VzICIke3sgZ2l0aHViLndvcmtzcGFjZSB9fS9yZWxlYXNlL3dpbi11bnBhY2tlZC9yZXNvdXJjZXMiCiAgICAgIC0gbmFtZTogVmVyaWZ5IHRoZSBwYWNrYWdlZCBzZXJ2ZXIgZGlzY292ZXJzIGl0cyBicm93c2VyCiAgICAgICAgZW52OgogICAgICAgICAgT01CX1NNT0tFX0RJU1Q6ICR7eyBnaXRodWIud29ya3NwYWNlIH19L3JlbGVhc2Uvd2luLXVucGFja2VkL3Jlc291cmNlcy9zZXJ2ZXIKICAgICAgICBydW46IG5vZGUgc2NyaXB0cy9zbW9rZS1wYWNrYWdlZC1zZXJ2ZXIubWpzIC0tYnJvd3Nlci1idW5kbGUgIiR7eyBnaXRodWIud29ya3NwYWNlIH19L3JlbGVhc2Uvd2luLXVucGFja2VkL3Jlc291cmNlcy9icm93c2VyLWVuZ2luZSIKICAgICAgLSBuYW1lOiByZXBvcnQgd2hhdCB3YXMgYnVpbHQKICAgICAgICBzaGVsbDogYmFzaAogICAgICAgIHJ1bjogfAogICAgICAgICAgZWNobyAidmVyc2lvbjogJChub2RlIC1wICJyZXF1aXJlKCcuL3BhY2thZ2UuanNvbicpLnZlcnNpb24iKSIKICAgICAgICAgIGVjaG8gImNvbW1pdDogICQoZ2l0IHJldi1wYXJzZSBIRUFEKSIKICAgICAgICAgIGxzIC1saCByZWxlYXNlLyouZXhlIHJlbGVhc2UvKi55bWwgMj4vZGV2L251bGwgfHwgdHJ1ZQogICAgICAjIFRocmVlIHRoaW5ncyBzaWxlbnRseSBwcm9kdWNlIGFuIGluc3RhbGxlciB0aGF0IGJ1aWxkcyBmaW5lIGFuZCBpcwogICAgICAjIGJyb2tlbiBpbiB0aGUgZmllbGQsIGFuZCBub25lIG9mIHRoZW0gY2FuIGJlIGNoZWNrZWQgZnJvbSB0aGUgTWFjIHRoZQogICAgICAjIHJlbGVhc2UgaXMgY3V0IG9uIOKAlCB0aGUgYXJ0aWZhY3QgY2FycmllcyBvbmx5IHRoZSAuZXhlLiBTbyBhc3NlcnQgdGhlbQogICAgICAjIGhlcmUsIHdoZXJlIHRoZSB1bnBhY2tlZCB0cmVlIGV4aXN0cywgYW5kIGZhaWwgdGhlIGJ1aWxkIGluc3RlYWQgb2YKICAgICAgIyBzaGlwcGluZyBpdC4KICAgICAgLSBuYW1lOiB2ZXJpZnkgdGhlIHBhY2thZ2VkIHRyZWUKICAgICAgICBzaGVsbDogYmFzaAogICAgICAgIHJ1bjogfAogICAgICAgICAgcmVzPXJlbGVhc2Uvd2luLXVucGFja2VkL3Jlc291cmNlcwogICAgICAgICAgZmFpbD0wCiAgICAgICAgICAjIG1pc3Npbmcg4oaSIHV0aWxpdHlQcm9jZXNzLmZvcmsgZmFpbHMg4oaSIHRoZSDwn5CtICJDb3VsZG4ndCBzdGFydCB0aGUKICAgICAgICAgICMgYm90IHNlcnZlciIgcGFnZQogICAgICAgICAgWyAtZiAiJHJlcy9zZXJ2ZXIvaW5kZXguanMiIF0gfHwgeyBlY2hvICI6OmVycm9yOjptaXNzaW5nICRyZXMvc2VydmVyL2luZGV4LmpzIjsgZmFpbD0xOyB9CiAgICAgICAgICAjIG1pc3Npbmcg4oaSIHRoZSBkZXNrdG9wIGZhbGxzIGJhY2sgdG8gaW5kZXguanMgd2l0aCBubyBjb21waWxlIGNhY2hlCiAgICAgICAgICBbIC1mICIkcmVzL3NlcnZlci9kZXNrdG9wLWVudHJ5Lm1qcyIgXSB8fCB7IGVjaG8gIjo6ZXJyb3I6Om1pc3NpbmcgJHJlcy9zZXJ2ZXIvZGVza3RvcC1lbnRyeS5tanMiOyBmYWlsPTE7IH0KICAgICAgICAgICMgcGFja2FnZS5qc29uICJtYWluIiBpcyBlbGVjdHJvbi9ib290Lm1qcywgd2hpY2ggbG9hZHMgbWFpbi5tanM6IGEgbWlzc2luZyBvciBicm9rZW4gZW50cnkKICAgICAgICAgICMgaW5zaWRlIGFwcC5hc2FyIGlzIGFuIGFwcCB0aGF0IG5ldmVyIG9wZW5zLiBUaGUgcGFja2VkIGV4ZSByZWFkcyBpdHMgb3duIGFzYXIgYXMgTm9kZS4KICAgICAgICAgIHByb2R1Y3RfbmFtZT0kKG5vZGUgLXAgInJlcXVpcmUoJy4vcGFja2FnZS5qc29uJykucHJvZHVjdE5hbWUiKQogICAgICAgICAgZXhlPSJyZWxlYXNlL3dpbi11bnBhY2tlZC8ke3Byb2R1Y3RfbmFtZX0uZXhlIgogICAgICAgICAgWyAtZiAiJGV4ZSIgXSB8fCB7IGVjaG8gIjo6ZXJyb3I6Om1pc3NpbmcgcGFja2FnZWQgZXhlY3V0YWJsZSAkZXhlIjsgZmFpbD0xOyB9CiAgICAgICAgICBmb3IgZW50cnkgaW4gYm9vdC5tanMgbWFpbi1jb21waWxlLWNhY2hlLm1qcyBtYWluLm1qczsgZG8KICAgICAgICAgICAgRUxFQ1RST05fUlVOX0FTX05PREU9MSAiJGV4ZSIgLS1jaGVjayAiJHJlcy9hcHAuYXNhci9lbGVjdHJvbi8kZW50cnkiIHx8IHsKICAgICAgICAgICAgICBlY2hvICI6OmVycm9yOjphcHAuYXNhci9lbGVjdHJvbi8kZW50cnkgaXMgbWlzc2luZyBvciBkb2VzIG5vdCBwYXJzZSI7IGZhaWw9MTsgfQogICAgICAgICAgZG9uZQogICAgICAgICAgbWFpbj0kKEVMRUNUUk9OX1JVTl9BU19OT0RFPTEgIiRleGUiIC1wICJyZXF1aXJlKHJlcXVpcmUoJ3BhdGgnKS5yZXNvbHZlKHByb2Nlc3MuYXJndlsxXSkpLm1haW4iICIkcmVzL2FwcC5hc2FyL3BhY2thZ2UuanNvbiIpCiAgICAgICAgICBbICIkbWFpbiIgPSAiZWxlY3Ryb24vYm9vdC5tanMiIF0gfHwgeyBlY2hvICI6OmVycm9yOjphcHAuYXNhciBwYWNrYWdlLmpzb24gbWFpbiBpcyAnJG1haW4nIjsgZmFpbD0xOyB9CiAgICAgICAgICAjIG1pc3Npbmcg4oaSIHRoZSBzZXJ2ZXIgaGFzIG5vdGhpbmcgdG8gc2VydmUg4oaSIgYmxhY2sgd2luZG93CiAgICAgICAgICBbIC1mICIkcmVzL3VpL2luZGV4Lmh0bWwiIF0gfHwgeyBlY2hvICI6OmVycm9yOjptaXNzaW5nICRyZXMvdWkvaW5kZXguaHRtbCI7IGZhaWw9MTsgfQogICAgICAgICAgWyAtZiAiJHJlcy9jbG91ZGZsYXJlZC9jbG91ZGZsYXJlZC5leGUiIF0gfHwgewogICAgICAgICAgICBlY2hvICI6OmVycm9yOjptaXNzaW5nICRyZXMvY2xvdWRmbGFyZWQvY2xvdWRmbGFyZWQuZXhlIjsgZmFpbD0xOyB9CiAgICAgICAgICBbIC1mICIkcmVzL2xpY2Vuc2VzL2Nsb3VkZmxhcmVkLUxJQ0VOU0UudHh0IiBdIHx8IHsKICAgICAgICAgICAgZWNobyAiOjplcnJvcjo6bWlzc2luZyBjbG91ZGZsYXJlZCBBcGFjaGUgMi4wIGxpY2Vuc2UiOyBmYWlsPTE7IH0KICAgICAgICAgIFsgLWYgIiRyZXMvbGljZW5zZXMvY2xvdWRmbGFyZWQtUkVBRE1FLm1kIiBdIHx8IHsKICAgICAgICAgICAgZWNobyAiOjplcnJvcjo6bWlzc2luZyBjbG91ZGZsYXJlZCByZWxlYXNlIHByb3ZlbmFuY2UiOyBmYWlsPTE7IH0KICAgICAgICAgIGlmIFsgLWYgIiRyZXMvY2xvdWRmbGFyZWQvY2xvdWRmbGFyZWQuZXhlIiBdOyB0aGVuCiAgICAgICAgICAgIGV4cGVjdGVkPSQobm9kZSAtLWlucHV0LXR5cGU9bW9kdWxlIC1lICJpbXBvcnQgeyBDTE9VREZMQVJFRF9BU1NFVFMgfSBmcm9tICcuL3NjcmlwdHMvcHJlcGFyZS1jbG91ZGZsYXJlZC5tanMnOyBjb25zb2xlLmxvZyhPYmplY3QudmFsdWVzKENMT1VERkxBUkVEX0FTU0VUUykuZmluZCgoYXNzZXQpID0+IGFzc2V0Lm5hbWUgPT09ICdjbG91ZGZsYXJlZC13aW5kb3dzLWFtZDY0LmV4ZScpLmJpbmFyeVNoYTI1NikiKQogICAgICAgICAgICBhY3R1YWw9JChzaGEyNTZzdW0gIiRyZXMvY2xvdWRmbGFyZWQvY2xvdWRmbGFyZWQuZXhlIiB8IGN1dCAtZCcgJyAtZjEpCiAgICAgICAgICAgIFsgIiRhY3R1YWwiID0gIiRleHBlY3RlZCIgXSB8fCB7CiAgICAgICAgICAgICAgZWNobyAiOjplcnJvcjo6cGFja2FnZWQgY2xvdWRmbGFyZWQgaGFzaCBpcyAkYWN0dWFsIjsgZmFpbD0xOyB9CiAgICAgICAgICAgICIkcmVzL2Nsb3VkZmxhcmVkL2Nsb3VkZmxhcmVkLmV4ZSIgdmVyc2lvbiB8IGdyZXAgLUZxICJjbG91ZGZsYXJlZCB2ZXJzaW9uIDIwMjYuMTAuMyAiIHx8IHsKICAgICAgICAgICAgICBlY2hvICI6OmVycm9yOjp wYWNrYWdlZCBjbG91ZGZsYXJlZCBoYXMgdGhlIHdyb25nIHZlcnNpb24iOyBmYWlsPTE7IH0KICAgICAgICAgIGZpCiAgICAgICAgICBbIC1mICIkcmVzL2FwcC11cGRhdGUueW1sIiBdIHx8IHsgZWNobyAiOjplcnJvcjo6bWlzc2luZyAkcmVzL2FwcC11cGRhdGUueW1sIjsgZmFpbD0xOyB9CiAgICAgICAgICBpZiBbIC1mICIkcmVzL2FwcC11cGRhdGUueW1sIiBdOyB0aGVuCiAgICAgICAgICAgIGdyZXAgLUVxICdecmVwbzogT3Blbk1hdXNCb3QkJyAiJHJlcy9hcHAtdXBkYXRlLnltbCIgfHwgewogICAgICAgICAgICAgIGVjaG8gIjo6ZXJyb3I6OmFwcC11cGRhdGUueW1sIGRvZXMgbm90IHBvaW50IGF0IG1pbGluZC1zb25pL09wZW5NYXVzQm90IjsgZmFpbD0xOyB9CiAgICAgICAgICAgICMgd2hpbGUgdGhlIGJ1aWxkIGlzIHVuc2lnbmVkLCBhIHB1Ymxpc2hlck5hbWUgbWFrZXMKICAgICAgICAgICAgIyBlbGVjdHJvbi11cGRhdGVyIHJlamVjdCBldmVyeSB1cGRhdGUgYXMgdW50cnVzdGVkCiAgICAgICAgICAgIGlmIGdyZXAgLXEgInB1Ymxpc2hlck5hbWUiICIkcmVzL2FwcC11cGRhdGUueW1sIjsgdGhlbgogICAgICAgICAgICAgIGVjaG8gIjo6ZXJyb3I6OmFwcC11cGRhdGUueW1sIGNhcnJpZXMgcHVibGlzaGVyTmFtZSBvbiBhbiB1bnNpZ25lZCBidWlsZCI7IGZhaWw9MQogICAgICAgICAgICBmaQogICAgICAgICAgZmkKICAgICAgICAgIGVjaG8gIi0tLSBhcHAtdXBkYXRlLnltbCAtLS0iOyBjYXQgIiRyZXMvYXBwLXVwZGF0ZS55bWwiIDI+L2Rldi9udWxsIHx8IHRydWUKICAgICAgICAgIGV4aXQgJGZhaWwKCiAgICAgICMgaW5kZXguanMgRVhJU1RJTkcgaXMgbm90IHRoZSBzYW1lIGFzIGluZGV4LmpzIFJVTk5JTkcuIDAuMS4yNCBzaGlwcGVkIGEKICAgICAgIyBzZXJ2ZXIgdGhhdCBkaWVkIGluc3RhbnRseSBvbiBFUlJfTU9EVUxFX05PVF9GT1VORCBiZWNhdXNlIHRzYyBsZWZ0IGEKICAgICAgIyBiYXJlIGB6b2RgIGltcG9ydCBpbiBhIHRyZWUgdGhhdCBjYXJyaWVzIG5vIG5vZGVfbW9kdWxlcyDigJQgYW5kIHRoZQogICAgICAjIGV4aXN0ZW5jZSBjaGVjayBhYm92ZSBwYXNzZWQgaXQuIFN0YXJ0IHRoZSByZWFsIHBhY2thZ2VkIGNvcHkgaGVyZSwKICAgICAgIyB3aGVyZSBub2RlX21vZHVsZXMgZ2VudWluZWx5IGlzIG5vdCBwcmVzZW50LgogICAgICAtIG5hbWU6IHN0YXJ0IHRoZSBwYWNrYWdlZCBzZXJ2ZXIKICAgICAgICBzaGVsbDogYmFzaAogICAgICAgIHJ1bjogfAogICAgICAgICAgcmVzPXJlbGVhc2Uvd2luLXVucGFja2VkL3Jlc291cmNlcwogICAgICAgICAgSE9NRT0iJFJVTk5FUl9URU1QL29tYi1zbW9rZSIgVVNFUlBST0ZJTEU9IiRSVU5ORVJfVEVNUC9vbWItc21va2UiIFwKICAgICAgICAgICAgT01CX1BPUlQ9MjE5ODcgbm9kZSAiJHJlcy9zZXJ2ZXIvaW5kZXguanMiID4gIiRSVU5ORVJfVEVNUC9zZXJ2ZXIubG9nIiAyPiYxICYKICAgICAgICAgIHBpZD0kIQogICAgICAgICAgZm9yIF8gaW4gJChzZXEgMSA5MCk7IGRvCiAgICAgICAgICAgIGlmIGN1cmwgLWZzUyAtLW1heC10aW1lIDIgaHR0cDovLzEyNy4wLjAuMToyMTk4Ny9hcGkvaGVhbHRoID4vZGV2L251bGwgMj4mMTsgdGhlbgogICAgICAgICAgICAgIGVjaG8gInBhY2thZ2VkIHNlcnZlciBhbnN3ZXJlZCAvYXBpL2hlYWx0aCDinJMiCiAgICAgICAgICAgICAga2lsbCAkcGlkIDI+L2Rldi9udWxsIHx8IHRydWUKICAgICAgICAgICAgICBleGl0IDAKICAgICAgICAgICAgZmkKICAgICAgICAgICAga2lsbCAtMCAkcGlkIDI+L2Rldi9udWxsIHx8IGJyZWFrCiAgICAgICAgICAgIHNsZWVwIDEKICAgICAgICAgIGRvbmUKICAgICAgICAgIGVjaG8gIjo6ZXJyb3I6OnRoZSBwYWNrYWdlZCBzZXJ2ZXIgbmV2ZXIgc2VydmVkIC9hcGkvaGVhbHRoIgogICAgICAgICAgY2F0ICIkUlVOTkVSX1RFTVAvc2VydmVyLmxvZyIgfHwgdHJ1ZQogICAgICAgICAga2lsbCAkcGlkIDI+L2Rldi9udWxsIHx8IHRydWUKICAgICAgICAgIGV4aXQgMQoKICAgICAgLSB1c2VzOiBhY3Rpb25zL3VwbG9hZC1hcnRpZmFjdEAwNDNmYjQ2ZDFhOTNjNzdhYWU2NTZlN2MxYzY0YTg3NWQxZmM2YTBhICMgdjcuMC4xCiAgICAgICAgd2l0aDoKICAgICAgICAgIG5hbWU6IHdpbmRvd3MtaW5zdGFsbGVyCiAgICAgICAgICBwYXRoOiB8CiAgICAgICAgICAgIHJlbGVhc2UvKi5leGUKICAgICAgICAgICAgcmVsZWFzZS8qLmV4ZS5ibG9ja21hcAogICAgICAgICAgICByZWxlYXNlL2xhdGVzdC55bWwKICAgICAgICAgIGlmLW5vLWZpbGVzLWZvdW5kOiBlcnJvcgogICAgICAgICAgcmV0ZW50aW9uLWRheXM6IDE0Cg==
+# Windows installer, built on a real Windows runner and published as a
+# workflow artifact.
+#
+# Why this exists: releases are cut by hand from a Mac, which cannot build
+# an NSIS installer (electron-builder needs wine, and a cross-built exe
+# that never ran on Windows is exactly the artifact that looks fine and
+# breaks in the field). So every release so far shipped Windows behind the
+# mac build — different trees under one version number. Run this from the
+# same commit as the mac build and attach the artifact to the release.
+#
+# Deliberately artifact-only: the full release workflow is the one place
+# allowed to create a GitHub release.
+name: Package Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Commit/tag/branch to build (defaults to the branch this is run from)"
+        required: false
+        type: string
+
+# least privilege: the build only reads the checkout, it never writes back
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: NSIS installer
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@ff378ebe6b225b0680b81c1ad4498ae0d1d3a5e3 # v6.0.10
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # the packaged app ships compiled JS, so a stale dist/ or dist-server/
+      # would ride along unsigned-for and unsealed (the 0.1.15 "damaged"
+      # incident) — a fresh checkout is clean, but be explicit
+      - name: clean build outputs
+        shell: bash
+        run: rm -rf dist dist-server release
+      - run: pnpm package:win
+      - name: Verify the bundled browser with an empty home
+        run: node scripts/smoke-browser-bundle.mjs --resources "${{ github.workspace }}/release/win-unpacked/resources"
+      - name: Verify the packaged server discovers its browser
+        env:
+          OMB_SMOKE_DIST: ${{ github.workspace }}/release/win-unpacked/resources/server
+        run: node scripts/smoke-packaged-server.mjs --browser-bundle "${{ github.workspace }}/release/win-unpacked/resources/browser-engine"
+      - name: report what was built
+        shell: bash
+        run: |
+          echo "version: $(node -p "require('./package.json').version")"
+          echo "commit:  $(git rev-parse HEAD)"
+          ls -lh release/*.exe release/*.yml 2>/dev/null || true
+      # Three things silently produce an installer that builds fine and is
+      # broken in the field, and none of them can be checked from the Mac the
+      # release is cut on — the artifact carries only the .exe. So assert them
+      # here, where the unpacked tree exists, and fail the build instead of
+      # shipping it.
+      - name: verify the packaged tree
+        shell: bash
+        run: |
+          res=release/win-unpacked/resources
+          fail=0
+          # missing → utilityProcess.fork fails → the 🐭 "Couldn't start the
+          # bot server" page
+          [ -f "$res/server/index.js" ] || { echo "::error::missing $res/server/index.js"; fail=1; }
+          # missing → the desktop falls back to index.js with no compile cache
+          [ -f "$res/server/desktop-entry.mjs" ] || { echo "::error::missing $res/server/desktop-entry.mjs"; fail=1; }
+          # package.json "main" is electron/boot.mjs, which loads main.mjs: a missing or broken entry
+          # inside app.asar is an app that never opens. The packed exe reads its own asar as Node.
+          product_name=$(node -p "require('./package.json').productName")
+          exe="release/win-unpacked/${product_name}.exe"
+          [ -f "$exe" ] || { echo "::error::missing packaged executable $exe"; fail=1; }
+          for entry in boot.mjs main-compile-cache.mjs main.mjs; do
+            ELECTRON_RUN_AS_NODE=1 "$exe" --check "$res/app.asar/electron/$entry" || {
+              echo "::error::app.asar/electron/$entry is missing or does not parse"; fail=1; }
+          done
+          main=$(ELECTRON_RUN_AS_NODE=1 "$exe" -p "require(require('path').resolve(process.argv[1])).main" "$res/app.asar/package.json")
+          [ "$main" = "electron/boot.mjs" ] || { echo "::error::app.asar package.json main is '$main'"; fail=1; }
+          # missing → the server has nothing to serve → black window
+          [ -f "$res/ui/index.html" ] || { echo "::error::missing $res/ui/index.html"; fail=1; }
+          [ -f "$res/cloudflared/cloudflared.exe" ] || {
+            echo "::error::missing $res/cloudflared/cloudflared.exe"; fail=1; }
+          [ -f "$res/licenses/cloudflared-LICENSE.txt" ] || {
+            echo "::error::missing cloudflared Apache 2.0 license"; fail=1; }
+          [ -f "$res/licenses/cloudflared-README.md" ] || {
+            echo "::error::missing cloudflared release provenance"; fail=1; }
+          if [ -f "$res/cloudflared/cloudflared.exe" ]; then
+            expected=$(node --input-type=module -e "import { CLOUDFLARED_ASSETS } from './scripts/prepare-cloudflared.mjs'; console.log(Object.values(CLOUDFLARED_ASSETS).find((asset) => asset.name === 'cloudflared-windows-amd64.exe').binarySha256)")
+            actual=$(sha256sum "$res/cloudflared/cloudflared.exe" | cut -d' ' -f1)
+            [ "$actual" = "$expected" ] || {
+              echo "::error::packaged cloudflared hash is $actual"; fail=1; }
+            "$res/cloudflared/cloudflared.exe" version | grep -Fq "cloudflared version 2026.10.3 " || {
+              echo "::error::packaged cloudflared has the wrong version"; fail=1; }
+          fi
+          [ -f "$res/app-update.yml" ] || { echo "::error::missing $res/app-update.yml"; fail=1; }
+          if [ -f "$res/app-update.yml" ]; then
+            grep -Eq '^repo: OpenMausBot$' "$res/app-update.yml" || {
+              echo "::error::app-update.yml does not point at milind-soni/OpenMausBot"; fail=1; }
+            # while the build is unsigned, a publisherName makes
+            # electron-updater reject every update as untrusted
+            if grep -q "publisherName" "$res/app-update.yml"; then
+              echo "::error::app-update.yml carries publisherName on an unsigned build"; fail=1
+            fi
+          fi
+          echo "--- app-update.yml ---"; cat "$res/app-update.yml" 2>/dev/null || true
+          exit $fail
+
+      # index.js EXISTING is not the same as index.js RUNNING. 0.1.24 shipped a
+      # server that died instantly on ERR_MODULE_NOT_FOUND because tsc left a
+      # bare `zod` import in a tree that carries no node_modules — and the
+      # existence check above passed it. Start the real packaged copy here,
+      # where node_modules genuinely is not present.
+      - name: start the packaged server
+        shell: bash
+        run: |
+          res=release/win-unpacked/resources
+          HOME="$RUNNER_TEMP/omb-smoke" USERPROFILE="$RUNNER_TEMP/omb-smoke" \
+            OMB_PORT=21987 node "$res/server/index.js" > "$RUNNER_TEMP/server.log" 2>&1 &
+          pid=$!
+          for _ in $(seq 1 90); do
+            if curl -fsS --max-time 2 http://127.0.0.1:21987/api/health >/dev/null 2>&1; then
+              echo "packaged server answered /api/health ✓"
+              kill $pid 2>/dev/null || true
+              exit 0
+            fi
+            kill -0 $pid 2>/dev/null || break
+            sleep 1
+          done
+          echo "::error::the packaged server never served /api/health"
+          cat "$RUNNER_TEMP/server.log" || true
+          kill $pid 2>/dev/null || true
+          exit 1
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-installer
+          path: |
+            release/*.exe
+            release/*.exe.blockmap
+            release/latest.yml
+          if-no-files-found: error
+          retention-days: 14
