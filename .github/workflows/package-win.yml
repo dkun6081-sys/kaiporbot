@@ -43,7 +43,8 @@ jobs:
       - name: report what was built
         shell: bash
         run: |
-          echo "version: $(node -p \"require('./package.json').version\")"
+          version=$(node -p 'require("./package.json").version')
+          echo "version: $version"
           echo "commit:  $(git rev-parse HEAD)"
           ls -lh release/*.exe release/*.exe.blockmap release/latest.yml 2>/dev/null || true
       - name: verify the packaged tree
