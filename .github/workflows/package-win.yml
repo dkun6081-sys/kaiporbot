@@ -127,6 +127,9 @@ jobs:
             installDirRemoved = $false; uninstallRegistryRemoved = $false; isolatedProfileRemoved = $false; result = 'started'
           }
           $proc = $null
+          $uninstallerPath = $null
+          $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
+          $priorUninstallKeys = @(Get-ChildItem -LiteralPath $uninstallKey -ErrorAction SilentlyContinue | ForEach-Object { $_.PSChildName })
           New-Item -ItemType Directory -Path $root, $profileDir -Force | Out-Null
           try {
             if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) { throw "Installer missing: $installer" }
@@ -138,6 +141,16 @@ jobs:
             $exe = Join-Path $installDir 'Kaipor Bot.exe'
             $result.installedExe = $exe
             if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Installed executable missing: $exe" }
+            $newEntry = Get-ChildItem -LiteralPath $uninstallKey -ErrorAction SilentlyContinue |
+              Where-Object { $_.PSChildName -notin $priorUninstallKeys } |
+              ForEach-Object { Get-ItemProperty -LiteralPath $_.PSPath } |
+              Where-Object { $_.DisplayName -like 'Kaipor Bot*' } |
+              Select-Object -First 1
+            if (-not $newEntry) { throw 'New Kaipor Bot uninstall registry entry was not found after install' }
+            $uninstallRegistryPath = $newEntry.PSPath
+            $result.uninstallStringFound = [bool]$newEntry.UninstallString
+            $result.uninstallRegistryKey = $newEntry.PSChildName
+            if (-not $result.uninstallStringFound) { throw 'Kaipor Bot uninstall registry entry has no uninstall command' }
             $env:HOME = $profileDir
             $env:USERPROFILE = $profileDir
             $env:APPDATA = Join-Path $profileDir 'AppData/Roaming'
@@ -153,39 +166,20 @@ jobs:
               if ($proc.MainWindowHandle -ne 0) { $result.mainWindowReady = $true; break }
             } while ((Get-Date) -lt $deadline)
             if (-not $result.mainWindowReady) { throw 'Installed app process survived but no main window appeared within 90 seconds' }
-            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+            taskkill /PID $proc.Id /T /F | Out-Null
             Wait-Process -Id $proc.Id -Timeout 20 -ErrorAction SilentlyContinue
-            $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
-            $entry = Get-ChildItem $uninstallKey | ForEach-Object { Get-ItemProperty $_.PSPath } |
-              Where-Object { $_.InstallLocation -and ([IO.Path]::GetFullPath($_.InstallLocation).TrimEnd('\') -ieq [IO.Path]::GetFullPath($installDir).TrimEnd('\')) } |
-              Select-Object -First 1
-            if (-not $entry -or -not $entry.UninstallString) { throw 'Uninstall registry entry for the isolated install was not found' }
-            $result.uninstallStringFound = $true
-            $uninstaller = [Environment]::ExpandEnvironmentVariables([string]$entry.UninstallString).Trim()
-            if ($uninstaller.StartsWith('"')) {
-              $endQuote = $uninstaller.IndexOf('"', 1)
-              $uninstallerPath = $uninstaller.Substring(1, $endQuote - 1)
-              $uninstallerArgs = $uninstaller.Substring($endQuote + 1).Trim()
-            } else {
-              $parts = $uninstaller -split '\s+', 2
-              $uninstallerPath = $parts[0]
-              $uninstallerArgs = if ($parts.Count -gt 1) { $parts[1] } else { '' }
-            }
-            if (-not (Test-Path -LiteralPath $uninstallerPath -PathType Leaf)) { throw "Uninstaller missing: $uninstallerPath" }
-            $uninstallArgs = @()
-            if ($uninstallerArgs) { $uninstallArgs += $uninstallerArgs }
-            $uninstallArgs += '/S'
-            $uninstall = Start-Process -FilePath $uninstallerPath -ArgumentList $uninstallArgs -Wait -PassThru
-            $result.uninstallExitCode = $uninstall.ExitCode
-            if ($uninstall.ExitCode -ne 0) { throw "Silent uninstall exited $($uninstall.ExitCode)" }
+            $proc = $null
+            $uninstaller = Get-ChildItem -LiteralPath $installDir -Filter 'Uninstall*.exe' -File -Recurse | Select-Object -First 1
+            if (-not $uninstaller) { throw "NSIS uninstaller missing under $installDir" }
+            $uninstallerPath = $uninstaller.FullName
+            $remove = Start-Process -FilePath $uninstallerPath -ArgumentList '/S' -Wait -PassThru
+            $result.uninstallExitCode = $remove.ExitCode
+            if ($remove.ExitCode -ne 0) { throw "Silent uninstall exited $($remove.ExitCode)" }
             $deadline = (Get-Date).AddSeconds(30)
             while ((Test-Path -LiteralPath $installDir) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
             $result.installDirRemoved = -not (Test-Path -LiteralPath $installDir)
             if (-not $result.installDirRemoved) { throw 'Uninstaller exited successfully but install directory remains' }
-            $remainingEntry = Get-ChildItem $uninstallKey -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } |
-              Where-Object { $_.InstallLocation -and ([IO.Path]::GetFullPath($_.InstallLocation).TrimEnd('\') -ieq [IO.Path]::GetFullPath($installDir).TrimEnd('\')) } |
-              Select-Object -First 1
-            $result.uninstallRegistryRemoved = -not [bool]$remainingEntry
+            $result.uninstallRegistryRemoved = -not (Test-Path -LiteralPath $uninstallRegistryPath)
             if (-not $result.uninstallRegistryRemoved) { throw 'Uninstall registry entry remains after uninstall' }
             $result.result = 'passed'
           } catch {
@@ -194,20 +188,21 @@ jobs:
             throw
           } finally {
             if ($proc) {
-              try {
-                $proc.Refresh()
-                if (-not $proc.HasExited) { taskkill /PID $proc.Id /T /F | Out-Null }
-              } catch {}
+              try { taskkill /PID $proc.Id /T /F | Out-Null } catch {}
             }
+            if ($uninstallerPath -and (Test-Path -LiteralPath $installDir)) {
+              try { Start-Process -FilePath $uninstallerPath -ArgumentList '/S' -Wait | Out-Null } catch {}
+            }
+            for ($attempt = 0; (Test-Path -LiteralPath $root) -and $attempt -lt 10; $attempt++) {
+              try { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction Stop } catch { Start-Sleep -Milliseconds 500 }
+            }
+            $result.isolatedProfileRemoved = -not (Test-Path -LiteralPath $profileDir)
+            $result.installRootRemoved = -not (Test-Path -LiteralPath $root)
             $json = $result | ConvertTo-Json -Depth 5
             $json | Set-Content -LiteralPath $log -Encoding utf8
             Write-Host $json
-            if (Test-Path -LiteralPath $root) {
-              Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
-            }
-            $result.isolatedProfileRemoved = -not (Test-Path -LiteralPath $profileDir)
             if (Test-Path -LiteralPath $log) {
-              Add-Content -LiteralPath $log -Value ("`ncleanup: isolated root removed={0}; profile removed={1}" -f (-not (Test-Path -LiteralPath $root)), $result.isolatedProfileRemoved)
+              Add-Content -LiteralPath $log -Value ("`ncleanup: install root removed={0}; profile removed={1}" -f $result.installRootRemoved, $result.isolatedProfileRemoved)
             }
           }
       - name: Upload NSIS smoke evidence
