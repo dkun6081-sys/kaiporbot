@@ -103,8 +103,9 @@ jobs:
           fi
           [ -f "$res/app-update.yml" ] || { echo "::error::missing $res/app-update.yml"; fail=1; }
           if [ -f "$res/app-update.yml" ]; then
-            grep -Eq '^repo: OpenMausBot$' "$res/app-update.yml" || {
-              echo "::error::app-update.yml does not point at milind-soni/OpenMausBot"; fail=1; }
+            grep -Eq '^owner: dkun6081-sys$' "$res/app-update.yml" &&
+              grep -Eq '^repo: kaiporbot$' "$res/app-update.yml" || {
+              echo "::error::app-update.yml does not point at dkun6081-sys/kaiporbot"; fail=1; }
             # while the build is unsigned, a publisherName makes
             # electron-updater reject every update as untrusted
             if grep -q "publisherName" "$res/app-update.yml"; then
