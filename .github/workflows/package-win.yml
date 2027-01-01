@@ -123,8 +123,9 @@ jobs:
             installer = $installer; installerSha256 = $null; installDir = $installDir; installExitCode = $null
             installedExe = $null; launchPid = $null; mainWindowReady = $false
             uninstallStringFound = $false; uninstallExitCode = $null
-            installDirRemoved = $false; isolatedProfileRemoved = $false; result = 'started'
+            installDirRemoved = $false; uninstallRegistryRemoved = $false; isolatedProfileRemoved = $false; result = 'started'
           }
+          $proc = $null
           New-Item -ItemType Directory -Path $root, $profileDir -Force | Out-Null
           try {
             if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) { throw "Installer missing: $installer" }
@@ -148,7 +149,6 @@ jobs:
               Start-Sleep -Seconds 1
               $proc.Refresh()
               if ($proc.HasExited) { throw "Installed app exited early with code $($proc.ExitCode)" }
-              try { $proc.Refresh() } catch {}
               if ($proc.MainWindowHandle -ne 0) { $result.mainWindowReady = $true; break }
             } while ((Get-Date) -lt $deadline)
             if (-not $result.mainWindowReady) { throw 'Installed app process survived but no main window appeared within 90 seconds' }
@@ -181,12 +181,23 @@ jobs:
             while ((Test-Path -LiteralPath $installDir) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
             $result.installDirRemoved = -not (Test-Path -LiteralPath $installDir)
             if (-not $result.installDirRemoved) { throw 'Uninstaller exited successfully but install directory remains' }
+            $remainingEntry = Get-ChildItem $uninstallKey -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } |
+              Where-Object { $_.InstallLocation -and ([IO.Path]::GetFullPath($_.InstallLocation).TrimEnd('\') -ieq [IO.Path]::GetFullPath($installDir).TrimEnd('\')) } |
+              Select-Object -First 1
+            $result.uninstallRegistryRemoved = -not [bool]$remainingEntry
+            if (-not $result.uninstallRegistryRemoved) { throw 'Uninstall registry entry remains after uninstall' }
             $result.result = 'passed'
           } catch {
             $result.result = 'failed'
             $result.error = $_.Exception.Message
             throw
           } finally {
+            if ($proc) {
+              try {
+                $proc.Refresh()
+                if (-not $proc.HasExited) { taskkill /PID $proc.Id /T /F | Out-Null }
+              } catch {}
+            }
             $json = $result | ConvertTo-Json -Depth 5
             $json | Set-Content -LiteralPath $log -Encoding utf8
             Write-Host $json
