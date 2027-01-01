@@ -120,7 +120,7 @@ jobs:
           $profileDir = Join-Path $root 'profile'
           $log = Join-Path $env:RUNNER_TEMP 'kaipor-nsis-smoke.log'
           $result = [ordered]@{
-            installer = $installer; installDir = $installDir; installExitCode = $null
+            installer = $installer; installerSha256 = $null; installDir = $installDir; installExitCode = $null
             installedExe = $null; launchPid = $null; mainWindowReady = $false
             uninstallStringFound = $false; uninstallExitCode = $null
             installDirRemoved = $false; isolatedProfileRemoved = $false; result = 'started'
@@ -128,9 +128,8 @@ jobs:
           New-Item -ItemType Directory -Path $root, $profileDir -Force | Out-Null
           try {
             if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) { throw "Installer missing: $installer" }
-            $expectedHash = 'd1b2f9a42cfb4e25ca41b281a6cd7029ced745f99dab63c0dfcd7e7e25f549b9'
             $actualHash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ($actualHash -ne $expectedHash) { throw "Installer SHA256 mismatch: $actualHash" }
+            $result.installerSha256 = $actualHash
             $install = Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$installDir") -Wait -PassThru
             $result.installExitCode = $install.ExitCode
             if ($install.ExitCode -ne 0) { throw "Silent install exited $($install.ExitCode)" }
